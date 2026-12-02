@@ -1,0 +1,1052 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Clifton &amp; Fable</title>
+<style>
+  :root { --ink: rgba(255,255,255,.86); --dim: rgba(255,255,255,.46); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { font-family: Bahnschrift, "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+  /* The stage is always 9:16. It fills the height of the window, or the width on a phone. */
+  #stage { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); height: min(100vh, 177.78vw); height: min(100dvh, 177.78vw); aspect-ratio: 9 / 16; overflow: hidden; background: #04030a; cursor: crosshair; }
+  canvas#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .hud { position: absolute; pointer-events: none; transition: opacity .6s ease; text-shadow: 0 1px 12px rgba(0,0,0,.9); }
+  body.clean .hud { opacity: 0; }
+  #title { top: 22px; left: 22px; }
+  #title b { display: block; font-size: 13px; letter-spacing: .3em; font-weight: 600; }
+  #title span { display: block; margin-top: 7px; font-size: 11px; letter-spacing: .12em; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #stats { top: 22px; right: 22px; text-align: right; font-size: 11px; letter-spacing: .12em; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #caption { left: 0; right: 0; bottom: 136px; text-align: center; font-size: 16px; letter-spacing: .04em; font-weight: 300; opacity: 0; transition: opacity 1.2s ease; padding: 0 24px; }
+  #caption.on { opacity: 1; }
+  body.clean #caption { opacity: 0; }
+  #bar { left: 0; right: 0; bottom: 50px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 12px; }
+  #bar button { pointer-events: auto; cursor: pointer; font: 600 10px Bahnschrift, "Segoe UI", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--ink); background: rgba(8,6,16,.55); border: 1px solid rgba(255,255,255,.28); border-radius: 999px; padding: 8px 12px; backdrop-filter: blur(6px); -webkit-tap-highlight-color: transparent; }
+  #bar button:hover { border-color: rgba(255,255,255,.7); }
+  body.clean #bar button { pointer-events: none; }
+  #keys { left: 0; right: 0; bottom: 14px; text-align: center; font-size: 9.5px; line-height: 1.6; letter-spacing: .12em; color: var(--dim); text-transform: uppercase; padding: 0 14px; }
+  /* A short stage (a wide frame in a small window): the text would cover the picture, so keep only the buttons. */
+  #stage { container-type: size; }
+  @container (max-height: 440px) { #caption, #keys { display: none; } #bar { bottom: 10px; gap: 4px; } #bar button { padding: 5px 9px; } }
+  /* A narrow stage: the key hints wrap to four lines and run under the buttons, so drop them. */
+  @container (max-width: 430px) { #keys { display: none; } #bar { bottom: 22px; } #caption { bottom: 112px; } }
+  /* Touch: no key hints. The caption clears a two-row button bar, and the type box is above the soft keyboard. */
+  @media (pointer: coarse) { #keys { display: none; } #bar { bottom: 28px; } #caption { bottom: 116px; } #type { bottom: auto; top: 110px; } }
+  #type { position: absolute; left: 50%; transform: translateX(-50%); width: min(86%, 460px); bottom: 190px; display: none; }
+  #type input { width: 100%; background: rgba(8,6,16,.72); border: 1px solid rgba(255,255,255,.35); border-radius: 8px; color: #fff; font: 600 18px Bahnschrift, "Segoe UI", sans-serif; letter-spacing: .18em; text-transform: uppercase; text-align: center; padding: 12px 14px; outline: none; backdrop-filter: blur(8px); }
+  #rec { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); max-width: 90%; display: none; text-align: center; font-size: 11px; line-height: 1.5; letter-spacing: .16em; color: #ff6b6b; background: rgba(8,6,16,.6); border: 1px solid rgba(255,107,107,.45); border-radius: 14px; padding: 6px 14px; pointer-events: none; }
+  #err { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 40px; text-align: center; font-size: 16px; line-height: 1.6; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="title" class="hud"><b>CLIFTON &amp; FABLE</b><span id="count"></span></div>
+  <div id="stats" class="hud"></div>
+  <div id="caption" class="hud"></div>
+  <div id="bar" class="hud">
+    <button type="button" tabindex="-1" data-k="i" title="Use an image (I)">Image</button>
+    <button type="button" tabindex="-1" data-k="t" title="Type a word (T)">Type</button>
+    <button type="button" tabindex="-1" data-k="v" title="Download a video (V)">MP4</button>
+    <button type="button" tabindex="-1" data-k="g" title="Download an animated GIF (G)">GIF</button>
+    <button type="button" tabindex="-1" data-k="m" title="Sound on or off (M)">Sound</button>
+    <button type="button" tabindex="-1" data-k=" " title="Next scene (Space)">Next</button>
+    <button type="button" tabindex="-1" data-k="s" id="bSpeed" title="Change the speed (S)">Speed 1×</button>
+    <button type="button" tabindex="-1" data-k="-" title="Fewer particles (-)">Fewer</button>
+    <button type="button" tabindex="-1" data-k="=" title="More particles (+)">More</button>
+    <button type="button" tabindex="-1" data-k="a" id="bForm" title="Change the frame shape (A)">9:16</button>
+  </div>
+  <div id="keys" class="hud">I image · T type · V video · G gif · M sound · Space next · S speed<br>- + particles · A frame shape · F full · H hide · or drop an image</div>
+  <div id="rec"></div>
+  <div id="type"><input id="word" maxlength="24" placeholder="TYPE A WORD, THEN ENTER" autocomplete="off" spellcheck="false"></div>
+</div>
+<input type="file" id="file" accept="image/*" hidden>
+<div id="err"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas = $('c');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+
+function fail(msg) {
+  const e = $('err'); e.style.display = 'flex'; e.textContent = msg;
+  throw new Error(msg);
+}
+if (!gl) fail('This page needs WebGL 2. Open it in a current version of Chrome or Edge.');
+if (!gl.getExtension('EXT_color_buffer_float')) fail('This GPU cannot render to float textures (EXT_color_buffer_float is missing).');
+
+/* ---------------------------------------------------------------- shaders */
+const VS_TRI = `#version 300 es
+void main(){ vec2 p = vec2(float((gl_VertexID<<1)&2), float(gl_VertexID&2)); gl_Position = vec4(p*2.0-1.0, 0.0, 1.0); }`;
+
+// One texel = one agent: xy = position (0..1), z = heading. Sense, turn, move.
+const FS_UPDATE = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uAgents, uTrail, uMask;
+uniform vec2 uSim, uMouse;
+uniform int uAW;
+uniform uint uFrame;
+uniform float uSA, uRA, uSO, uSS, uRepel, uJitter, uMaskGain, uRespawn, uMouseGain, uBurst;
+out vec4 o;
+uint hash(uint x){ x ^= x>>16; x *= 0x7feb352dU; x ^= x>>15; x *= 0x846ca68bU; x ^= x>>16; return x; }
+float rnd(inout uint s){ s = hash(s + 0x9e3779b9U); return float(s) * (1.0/4294967296.0); }
+float sense(vec2 p, float a, vec3 w){
+  vec2 q = p + vec2(cos(a), sin(a)) * uSO / uSim;
+  float v = dot(textureLod(uTrail, q, 0.0).rgb, w);
+  v += uMaskGain * textureLod(uMask, q, 0.0).r;
+  vec2 d = (q - uMouse) * uSim;
+  v += uMouseGain * exp(-dot(d,d) / 16000.0);
+  return v;
+}
+void main(){
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  vec4 a = texelFetch(uAgents, ij, 0);
+  int id = ij.y * uAW + ij.x;
+  uint s = hash(uint(id) ^ hash(uFrame));
+  vec3 w = vec3(-uRepel);
+  w[id % 3] = 1.0;
+  vec2 p = a.xy; float ang = a.z;
+  float F = sense(p, ang, w), L = sense(p, ang + uSA, w), R = sense(p, ang - uSA, w);
+  float r = rnd(s);
+  if (F > L && F > R) { }
+  else if (F < L && F < R) { ang += (r < 0.5) ? uRA : -uRA; }
+  else if (L > R) { ang += uRA; }
+  else if (R > L) { ang -= uRA; }
+  ang += (rnd(s) - 0.5) * uJitter;
+  if (uBurst > 0.0) {
+    vec2 d = (p - uMouse) * uSim;
+    if (dot(d,d) < uBurst*uBurst) ang = atan(d.y, d.x) + (rnd(s) - 0.5) * 0.6;
+  }
+  p = fract(p + vec2(cos(ang), sin(ang)) * uSS / uSim);
+  if (rnd(s) < uRespawn) {
+    // The green channel is a probability. A word is 0 or 1; an image has grey levels, so density follows its tones.
+    // A word covers about 7 percent of the frame, so one random point is rarely inside it. Try four.
+    for (int k = 0; k < 4; k++) {
+      float cx = rnd(s), cy = rnd(s), pick = rnd(s);
+      vec2 c = vec2(cx, cy);
+      if (textureLod(uMask, c, 0.0).g > max(pick, 0.08)) { p = c; ang = rnd(s) * 6.2831853; break; }
+    }
+  }
+  o = vec4(p, mod(ang, 6.2831853), 0.0);
+}`;
+
+// Each agent is one additive point. Three species write to R, G and B.
+const VS_DEPOSIT = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uAgents;
+uniform int uAW;
+uniform float uDep;
+out vec3 vC;
+void main(){
+  ivec2 ij = ivec2(gl_VertexID % uAW, gl_VertexID / uAW);
+  vec4 a = texelFetch(uAgents, ij, 0);
+  vec3 c = vec3(0.0); c[gl_VertexID % 3] = uDep; vC = c;
+  gl_Position = vec4(a.xy * 2.0 - 1.0, 0.0, 1.0);
+  gl_PointSize = 1.0;
+}`;
+const FS_DEPOSIT = `#version 300 es
+precision highp float; in vec3 vC; out vec4 o; void main(){ o = vec4(vC, 1.0); }`;
+
+const FS_DIFFUSE = `#version 300 es
+precision highp float; precision highp sampler2D;
+uniform sampler2D uTrail; uniform vec2 uPx; uniform float uDiffuse, uDecay;
+out vec4 o;
+void main(){
+  vec2 uv = gl_FragCoord.xy * uPx;
+  vec3 c = textureLod(uTrail, uv, 0.0).rgb, s = vec3(0.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += textureLod(uTrail, uv + vec2(x, y) * uPx, 0.0).rgb;
+  o = vec4(clamp(mix(c, s / 9.0, uDiffuse) * uDecay, 0.0, 400.0), 1.0);
+}`;
+
+const FS_RENDER = `#version 300 es
+precision highp float; precision highp sampler2D;
+uniform sampler2D uTrail, uImg; uniform vec2 uRes; uniform vec3 uP0, uP1, uP2, uBg; uniform float uExp, uTime, uTint;
+out vec4 o;
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+void main(){
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec3 t = textureLod(uTrail, uv, 0.0).rgb;
+  vec3 g = textureLod(uTrail, uv, 2.5).rgb * 0.55 + textureLod(uTrail, uv, 4.5).rgb * 0.45;
+  vec3 c = 1.0 - exp(-t * uExp);
+  vec3 gc = 1.0 - exp(-g * uExp * 1.6);
+  mat3 P = mat3(uP0, uP1, uP2);
+  vec3 col = P * c + P * gc * 0.42;
+  if (uTint > 0.001) {
+    // Image mode: the particles give the brightness, the image gives the hue.
+    vec3 im = textureLod(uImg, uv, 0.0).rgb;
+    float mx = max(max(im.r, im.g), im.b);
+    vec3 hue = mix(vec3(1.0), im / max(mx, 0.001), smoothstep(0.04, 0.22, mx));
+    col = mix(col, hue * dot(c + gc * 0.42, vec3(0.45)) * 1.15, uTint);
+  }
+  col += vec3(1.0) * pow(max(max(c.r, c.g), c.b), 6.0) * 0.25;   // hot cores go white
+  col = 1.0 - exp(-col * 1.5);
+  vec2 q = uv - 0.5;
+  col = uBg * (1.0 - dot(q, q) * 1.6) + col;
+  col *= 1.0 - dot(q, q) * 0.55;
+  col += (h21(gl_FragCoord.xy + fract(uTime) * 91.7) - 0.5) * 0.025;
+  o = vec4(col, 1.0);
+}`;
+
+function compile(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) fail('Shader error:\n' + gl.getShaderInfoLog(s));
+  return s;
+}
+function program(vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, vs)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) fail('Link error:\n' + gl.getProgramInfoLog(p));
+  const u = {};
+  for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
+    const name = gl.getActiveUniform(p, i).name; u[name] = gl.getUniformLocation(p, name);
+  }
+  return { p, u };
+}
+const pUpdate = program(VS_TRI, FS_UPDATE), pDeposit = program(VS_DEPOSIT, FS_DEPOSIT),
+      pDiffuse = program(VS_TRI, FS_DIFFUSE), pRender = program(VS_TRI, FS_RENDER);
+
+/* ---------------------------------------------------------------- targets */
+function target(w, h, internal, type, filter, wrap, mips) {
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, gl.RGBA, type, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+  const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) fail('This GPU rejected a float render target.');
+  gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  if (mips) gl.generateMipmap(gl.TEXTURE_2D);
+  return { tex, fbo, w, h };
+}
+function plainTex() {
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return tex;
+}
+function uploadCanvas(tex, c) {
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+}
+
+const AW = 1024, AH = 1024;                 // agent texture: up to 1,048,576 agents
+const LEVELS = [128, 256, 512, 1024];       // active rows: 131,072 to 1,048,576 agents
+let level = matchMedia('(pointer: coarse)').matches ? 1 : 2, rows = LEVELS[level];
+const agents = [0, 1].map(() => target(AW, AH, gl.RGBA32F, gl.FLOAT, gl.NEAREST, gl.CLAMP_TO_EDGE, false));
+let cur = 0;
+
+// Each frame shape has a fixed picture size (cw x ch), a simulation grid (sw x sh) and a GIF size (gw x gh).
+// CSS scales the picture to the window. Each grid has about 920,000 cells: the count that was measured at
+// 4 to 9 ms per step on Iris Xe.
+const FORMATS = [
+  { name: '9:16', cw: 1080, ch: 1920, sw: 720,  sh: 1280, gw: 360, gh: 640 },
+  { name: '4:5',  cw: 1080, ch: 1350, sw: 864,  sh: 1080, gw: 400, gh: 500 },
+  { name: '1:1',  cw: 1080, ch: 1080, sw: 960,  sh: 960,  gw: 480, gh: 480 },
+  { name: '16:9', cw: 1920, ch: 1080, sw: 1280, sh: 720,  gw: 640, gh: 360 },
+];
+let fmt = 0, CW = 1080, CH = 1920, SW = 720, SH = 1280, UNIT = 720;
+let trail = [null, null], tc = 0, lastImg = null;
+const maskCanvas = document.createElement('canvas'), imgCanvas = document.createElement('canvas');
+const maskTex = plainTex(), tintTex = plainTex();
+let maskText = '';
+
+function drop(t) { if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); } }
+// Set the frame shape. The first call builds the stage; a later call rebuilds it and draws the current mask again.
+function setFormat(i, first) {
+  if (!first) {
+    // The frame size cannot change in the middle of a video. A stopped recorder is still open until its last
+    // data arrives, so refuse the change here and let the user stop the recording first.
+    if (rec || recArmed) { toast('STOP THE RECORDING FIRST · V STOPS IT'); return; }
+    if (GIF.frames) { GIF.frames = null; GIF.hist = null; label('gif', ''); toast('THE GIF WAS STOPPED · THE FRAME SHAPE CHANGED'); }
+  }
+  fmt = ((i % FORMATS.length) + FORMATS.length) % FORMATS.length;
+  const f = FORMATS[fmt];
+  CW = f.cw; CH = f.ch; SW = f.sw; SH = f.sh; UNIT = Math.min(SW, SH);
+  canvas.width = CW; canvas.height = CH;
+  const stage = $('stage');
+  stage.style.aspectRatio = CW + ' / ' + CH;
+  stage.style.height = 'min(100vh, ' + (100 * CH / CW).toFixed(3) + 'vw)';
+  stage.style.height = 'min(100dvh, ' + (100 * CH / CW).toFixed(3) + 'vw)';
+  drop(trail[0]); drop(trail[1]);
+  trail = [0, 1].map(() => target(SW, SH, gl.RGBA16F, gl.HALF_FLOAT, gl.LINEAR, gl.REPEAT, true));
+  tc = 0;
+  $('bForm').textContent = f.name;
+  if (first) return;
+  if (maskText === '[image]' && lastImg) drawImageMask(lastImg.img, lastImg.iw, lastImg.ih);
+  else drawMask(maskText === '[image]' ? '' : maskText);
+  if (maskOn) seedGlyphs(); else seedAgents();
+}
+
+function uploadAgents(d) {
+  // Seed BOTH buffers: rows above the active level are never stepped, so a later level raise reads them from either one.
+  for (const a of agents) {
+    gl.bindTexture(gl.TEXTURE_2D, a.tex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, AW, AH, gl.RGBA, gl.FLOAT, d);
+  }
+}
+function seedAgents() {
+  // A dense disc in the centre, every agent heading outward: the opening bloom.
+  const d = new Float32Array(AW * AH * 4), asp = SW / SH;
+  for (let i = 0; i < AW * AH; i++) {
+    const th = Math.random() * 6.2831853, r = Math.sqrt(Math.random()) * 0.16;
+    d[i * 4] = 0.5 + Math.cos(th) * r; d[i * 4 + 1] = 0.5 + Math.sin(th) * r * asp; d[i * 4 + 2] = th;
+  }
+  uploadAgents(d);
+}
+function seedGlyphs() {
+  // Put every agent inside the current mask, so the very first frame already shows it.
+  // The green channel is the weight: a word is all or nothing, an image has grey levels.
+  const m = maskCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, SW, SH).data;
+  const n = SW * SH, cum = new Float64Array(n);
+  let tot = 0;
+  for (let i = 0; i < n; i++) { const g = m[i * 4 + 1]; if (g > 20) tot += g; cum[i] = tot; }
+  if (tot < 50 * 255) return seedAgents();
+  const d = new Float32Array(AW * AH * 4);
+  for (let i = 0; i < AW * AH; i++) {
+    const r = Math.random() * tot;
+    let lo = 0, hi = n - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] > r) hi = mid; else lo = mid + 1; }
+    d[i * 4] = (lo % SW + Math.random()) / SW; d[i * 4 + 1] = 1 - ((lo / SW | 0) + Math.random()) / SH; d[i * 4 + 2] = Math.random() * 6.2831853;
+  }
+  uploadAgents(d);
+}
+
+// Shapes for the scenes with no word. Each one strokes lines of the current width around the frame centre.
+// R is the reach from the centre on the short side; LONG is the reach along the long side.
+const SHAPES = {
+  // Two arms that wind out from the centre: order with no centre of command.
+  spiral(x) {
+    const cx = SW / 2, cy = SH / 2, R = UNIT * 0.43;
+    for (let arm = 0; arm < 2; arm++) {
+      x.beginPath();
+      for (let i = 0; i <= 160; i++) {
+        const t = 0.07 + 0.93 * i / 160, a = t * 2.25 * 6.2831853 + arm * 3.14159265;
+        x.lineTo(cx + Math.cos(a) * R * t, cy + Math.sin(a) * R * t);
+      }
+      x.stroke();
+    }
+  },
+  // Seven hexagonal cells: a lattice that comes from one local rule.
+  hive(x) {
+    const cx = SW / 2, cy = SH / 2, h = UNIT * 0.155, s3 = Math.sqrt(3);
+    const cells = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]];
+    for (const [q, r] of cells) {
+      const px = cx + h * s3 * (q + r / 2), py = cy + h * 1.5 * r;
+      x.beginPath();
+      for (let k = 0; k < 6; k++) { const a = (k + 0.5) * 1.04719755; x.lineTo(px + Math.cos(a) * h, py + Math.sin(a) * h); }
+      x.closePath(); x.stroke();
+    }
+  },
+  // A double helix along the long side of the frame, with rungs between the strands.
+  helix(x) {
+    const tall = SH >= SW, cx = SW / 2, cy = SH / 2, LONG = (tall ? SH : SW) * 0.33, A = UNIT * 0.2, turns = 2.5;
+    const at = (u, side) => {
+      const along = (u * 2 - 1) * LONG, off = Math.sin(u * turns * 6.2831853) * A * side;
+      return tall ? [cx + off, cy + along] : [cx + along, cy + off];
+    };
+    for (const side of [1, -1]) {
+      x.beginPath();
+      for (let i = 0; i <= 200; i++) { const p = at(i / 200, side); x.lineTo(p[0], p[1]); }
+      x.stroke();
+    }
+    const rungs = turns * 4, lw = x.lineWidth;
+    x.lineWidth = lw * 0.6;
+    for (let i = 0; i <= rungs; i++) {
+      const u = i / rungs;
+      if (Math.abs(Math.sin(u * turns * 6.2831853)) < 0.5) continue;   // no rung where the strands cross
+      const p = at(u, 1), q = at(u, -1);
+      x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(q[0], q[1]); x.stroke();
+    }
+    x.lineWidth = lw;
+  },
+};
+
+function drawMask(text) {
+  maskText = text;
+  const c = maskCanvas, x = c.getContext('2d', { willReadFrequently: true });
+  c.width = SW; c.height = SH;
+  x.fillStyle = '#000'; x.fillRect(0, 0, SW, SH);
+  if (text) {
+    // "@name" is a shape from SHAPES. Any other text is a word.
+    const shape = text[0] === '@' ? SHAPES[text.slice(1)] : null;
+    let put;
+    if (shape) {
+      x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = UNIT * 0.034;
+      put = () => shape(x);
+    } else {
+      // One word per line. In a wide frame, three or more words go on two lines: the first word, then the others.
+      const words = text.trim().split(/\s+/), face = '"Arial Black", Impact, "Segoe UI Black", sans-serif';
+      const lines = SW > SH * 1.3 && words.length > 2 ? [words[0], words.slice(1).join(' ')] : words;
+      let fs = Math.min(UNIT * 0.44, SH * 0.6 / lines.length);
+      x.font = `900 ${fs}px ${face}`;
+      const widest = Math.max(...lines.map(l => x.measureText(l).width));
+      if (widest > SW * 0.9) fs *= SW * 0.9 / widest;
+      x.font = `900 ${fs}px ${face}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      const y0 = SH / 2 - (lines.length - 1) * fs * 0.5 + fs * 0.04;
+      put = () => lines.forEach((l, i) => x.fillText(l, SW / 2, y0 + i * fs));
+    }
+    const ink = col => { x.fillStyle = col; x.strokeStyle = col; };
+    // long-range pull (red)
+    x.filter = `blur(${Math.round(UNIT * 0.045)}px)`; ink('rgba(255,0,0,.6)'); put();
+    // the glyphs or the shape (red + green)
+    x.globalCompositeOperation = 'lighter';
+    x.filter = 'blur(1.5px)'; ink('rgb(255,255,0)'); put();
+    x.globalCompositeOperation = 'source-over'; x.filter = 'none';
+    // Word scenes use the same renderer as image mode: brightness from all three species together, hue from a
+    // texture. Here the texture is a plain gradient of the scene palette. It has no letter shapes in it.
+    const t = imgCanvas, tx = t.getContext('2d', { willReadFrequently: true });
+    t.width = SW; t.height = SH;
+    const g = tx.createLinearGradient(0, SH * 0.3, SW, SH * 0.7);
+    palHex.forEach((h, i) => g.addColorStop(i / (palHex.length - 1), h));
+    tx.fillStyle = g; tx.fillRect(0, 0, SW, SH);
+    uploadCanvas(tintTex, t);
+  }
+  uploadCanvas(maskTex, c);
+}
+
+// An image becomes a mask of grey levels. Returns false when the image has no usable contrast.
+function drawImageMask(bmp, iw, ih) {
+  const c = imgCanvas, x = c.getContext('2d', { willReadFrequently: true });
+  c.width = SW; c.height = SH;
+  const s = Math.min(SW * 0.92 / iw, SH * 0.78 / ih);
+  const w = Math.max(1, Math.min(SW, Math.round(iw * s))), h = Math.max(1, Math.min(SH, Math.round(ih * s)));
+  const x0 = (SW - w) >> 1, y0 = (SH - h) >> 1;
+  x.drawImage(bmp, x0, y0, w, h);
+  const im = x.getImageData(0, 0, SW, SH), d = im.data;
+  // Brightness of one pixel: part luminance, part strongest channel, so a pure red or blue is not read as dark.
+  const lum = j => (0.4 * (0.2126 * d[j] + 0.7152 * d[j + 1] + 0.0722 * d[j + 2]) + 0.6 * Math.max(d[j], d[j + 1], d[j + 2])) / 255;
+  // Pass 1: does the image use transparency, and what is its border like?
+  let clear = 0, edge = 0, edgeN = 0;
+  const bs = [0, 0, 0], bq = [0, 0, 0];
+  for (let y = y0; y < y0 + h; y++) for (let xx = x0; xx < x0 + w; xx++) {
+    const j = (y * SW + xx) * 4;
+    if (d[j + 3] < 128) clear++;
+    if (y === y0 || y === y0 + h - 1 || xx === x0 || xx === x0 + w - 1) {
+      edge += lum(j); edgeN++;
+      for (let k = 0; k < 3; k++) { const v = d[j + k] / 255; bs[k] += v; bq[k] += v * v; }
+    }
+  }
+  const bg = bs.map(v => v / edgeN), spread = Math.sqrt(Math.max(0, bq.reduce((t, v, k) => t + v / edgeN - bg[k] * bg[k], 0)));
+  const useAlpha = clear > 0.04 * w * h;                    // a logo or a cut-out: the shape is the alpha
+  const flat = !useAlpha && spread < 0.06;                   // one background colour: the shape is what differs from it
+  const invert = !useAlpha && !flat && edge / edgeN > 0.55;  // a photo with a bright border: the subject is the dark part
+  // Pass 2: one value per pixel, then stretch the contrast between two percentiles.
+  const val = new Float32Array(SW * SH), hist = new Uint32Array(256);
+  let count = 0, vmax = 0;
+  for (let y = y0; y < y0 + h; y++) for (let xx = x0; xx < x0 + w; xx++) {
+    const i = y * SW + xx, j = i * 4, a = d[j + 3] / 255, L = lum(j);
+    let v;
+    if (useAlpha) v = a * (0.35 + 0.65 * L);
+    else if (flat) v = Math.min(1, Math.hypot(d[j] / 255 - bg[0], d[j + 1] / 255 - bg[1], d[j + 2] / 255 - bg[2])) * a;
+    else v = (invert ? 1 - L : L) * a;
+    val[i] = v; if (v > vmax) vmax = v;
+    if (!useAlpha || a >= 0.5) { hist[Math.min(255, v * 255 | 0)]++; count++; }
+  }
+  if (!count || vmax < 0.02) return false;
+  const pct = f => { let run = 0; for (let k = 0; k < 256; k++) { run += hist[k]; if (run >= f * count) return k / 255; } return 1; };
+  let lo = pct(0.05), hi = pct(0.995);
+  if (hi - lo < 0.08) { lo = 0; hi = vmax; }
+  // The tint texture is the image itself. Upload it before the canvas is reused for the mask.
+  uploadCanvas(tintTex, c);
+  for (let i = 0; i < SW * SH; i++) {
+    const v = Math.pow(Math.max(0, Math.min(1, (val[i] - lo) / (hi - lo))), 1.6);
+    d[i * 4] = v * 255; d[i * 4 + 1] = 0; d[i * 4 + 2] = 0; d[i * 4 + 3] = 255;
+  }
+  x.putImageData(im, 0, 0);
+  const m = maskCanvas, mx = m.getContext('2d', { willReadFrequently: true });
+  m.width = SW; m.height = SH;
+  mx.fillStyle = '#000'; mx.fillRect(0, 0, SW, SH);
+  // long-range pull (red)
+  mx.filter = `blur(${Math.round(UNIT * 0.03)}px)`; mx.globalAlpha = 0.6; mx.drawImage(c, 0, 0);
+  // the picture (red + green)
+  for (let i = 0; i < SW * SH; i++) d[i * 4 + 1] = d[i * 4];
+  x.putImageData(im, 0, 0);
+  mx.filter = 'none'; mx.globalAlpha = 1; mx.globalCompositeOperation = 'lighter'; mx.drawImage(c, 0, 0);
+  mx.globalCompositeOperation = 'source-over';
+  uploadCanvas(maskTex, m);
+  maskText = '[image]';
+  return true;
+}
+
+/* ---------------------------------------------------------------- look */
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const PALETTES = {
+  ember:  { p: ['#ff4a12', '#ffb52e', '#ff2a78'], bg: '#0a0408' },
+  abyss:  { p: ['#12c8ff', '#3b5bff', '#9cffe6'], bg: '#02060e' },
+  spore:  { p: ['#a6ff3c', '#12f0a8', '#fff19a'], bg: '#030a06' },
+  orchid: { p: ['#ff3fd0', '#6f55ff', '#ffc79a'], bg: '#08030c' },
+};
+// SA sensor angle, RA turn angle (radians), SO sensor distance, SS step (pixels on the 720-wide grid)
+const PRESETS = {
+  // glyph: short sensors, small steps and almost no repulsion, so the species fill a 25-pixel letter stroke together
+  glyph: { SA: 0.50, RA: 0.70, SO: 4,  SS: 0.8, decay: 0.880, diffuse: 0.40, repel: 0.1, jitter: 0.15, exp: 1.20 },
+  veins: { SA: 0.42, RA: 0.80, SO: 10, SS: 1.3, decay: 0.910, diffuse: 0.55, repel: 0.6, jitter: 0.05, exp: 1.25 },
+  cells: { SA: 0.95, RA: 0.60, SO: 26, SS: 2.2, decay: 0.940, diffuse: 0.60, repel: 0.9, jitter: 0.04, exp: 1.10 },
+  silk:  { SA: 0.30, RA: 0.22, SO: 32, SS: 2.6, decay: 0.955, diffuse: 0.45, repel: 0.3, jitter: 0.10, exp: 0.95 },
+  storm: { SA: 1.25, RA: 0.34, SO: 17, SS: 3.0, decay: 0.900, diffuse: 0.70, repel: 1.1, jitter: 0.02, exp: 1.30 },
+};
+// ch = the chord for the scene, as four MIDI notes. Scene 0 is the title and the loop point.
+const SCENES = [
+  { t: 10, preset: 'glyph', pal: 'ember',  word: 'CLIFTON & FABLE', ch: [38, 45, 53, 64], cap: '{n} particles. No leader. No plan.' },
+  { t: 10, preset: 'veins', pal: 'ember',  ch: [38, 45, 53, 64], cap: 'Each one senses only the scent directly ahead.' },
+  { t: 12, preset: 'glyph', pal: 'ember',  shape: 'spiral', ch: [34, 41, 53, 57], cap: 'Nobody tells them where to go.' },
+  { t: 10, preset: 'cells', pal: 'abyss',  ch: [41, 48, 57, 64], cap: 'They follow three rules: sense, turn, move.' },
+  { t: 12, preset: 'glyph', pal: 'abyss',  shape: 'hive', ch: [36, 43, 55, 64], cap: 'The pattern is not in any one of them.' },
+  { t: 10, preset: 'silk',  pal: 'orchid', ch: [33, 45, 52, 60], cap: 'Change one number and a different organism grows.' },
+  { t: 10, preset: 'storm', pal: 'spore',  ch: [31, 43, 50, 59], cap: 'No frame of this was drawn by hand.' },
+  { t: 12, preset: 'glyph', pal: 'spore',  shape: 'helix', ch: [33, 45, 52, 62], cap: 'It is not alive. It only looks like it.' },
+];
+const LOOP_MARK = 8;   // seconds into the title scene: the word is fully formed here on every pass
+// With a mask on screen: the pull toward it, and the part of the agents that jump back into it on each step.
+const MASK_GAIN = 12, RESPAWN = 0.022;
+
+const P = { ...PRESETS.veins, maskGain: 0, respawn: 0, mouseGain: 0, tint: 0 };
+let T = { ...PRESETS.veins }, maskOn = false, tintT = 0, palHex = PALETTES.ember.p;
+const palNow = { p: PALETTES.ember.p.map(hex), bg: hex(PALETTES.ember.bg) };
+let palT = palNow;
+let sceneIdx = -1, sceneT = 0, auto = true, simTime = 0, frameNo = 0;
+
+let capTpl = '';
+function count() { return (AW * rows).toLocaleString('en-GB'); }
+function capText() { return capTpl.replace('{n}', count()); }
+function setCaption(text) {
+  capTpl = text;
+  const el = $('caption'); el.classList.remove('on');
+  setTimeout(() => { el.textContent = capText(); el.classList.add('on'); }, 900);
+}
+function showScene(s) {
+  T = { ...PRESETS[s.preset] };
+  palT = { p: PALETTES[s.pal].p.map(hex), bg: hex(PALETTES[s.pal].bg) };
+  palHex = PALETTES[s.pal].p;
+  // A scene has a word, a shape ("@name" for drawMask), or no mask at all.
+  const mask = s.word || (s.shape ? '@' + s.shape : '');
+  maskOn = !!mask; tintT = mask ? 1 : 0;
+  if (mask) drawMask(mask);
+  setCaption(s.cap);
+  if (AC) { setChord(s.ch, maskOn); whoosh(); }
+}
+function enter(i) { sceneIdx = ((i % SCENES.length) + SCENES.length) % SCENES.length; sceneT = 0; showScene(SCENES[sceneIdx]); }
+
+function direct(dt) {
+  const before = sceneT;
+  sceneT += dt; simTime += dt;
+  if (auto && sceneIdx === 0 && before < LOOP_MARK && sceneT >= LOOP_MARK) onLoopMark();
+  if (auto && sceneT > SCENES[sceneIdx].t) enter(sceneIdx + 1);
+  const k = 1 - Math.exp(-dt * (maskOn ? 2.2 : 1.1)), kf = 1 - Math.exp(-dt * 2.5);
+  for (const key in T) P[key] += ((key === 'exp' && maskOn ? T[key] * 0.62 : T[key]) - P[key]) * k;   // dim the dense glyphs
+  P.maskGain += ((maskOn ? MASK_GAIN : 0) - P.maskGain) * kf;
+  P.respawn += ((maskOn ? RESPAWN : 0) - P.respawn) * kf;
+  P.tint += (tintT - P.tint) * kf;
+  const idle = (performance.now() - mouse.moved) / 1000;
+  P.mouseGain += ((idle < 2.5 ? 4 : 0) - P.mouseGain) * kf;
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 3; j++) palNow.p[i][j] += (palT.p[i][j] - palNow.p[i][j]) * k;
+    palNow.bg[i] += (palT.bg[i] - palNow.bg[i]) * k;
+  }
+}
+
+/* ---------------------------------------------------------------- simulate */
+const mouse = { x: 0.5, y: 0.5, down: false, moved: -1e9 };
+function tri() { gl.drawArrays(gl.TRIANGLES, 0, 3); }
+function bind(unit, tex, loc) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(loc, unit); }
+
+function step() {
+  const sc = UNIT / 720, N = AW * rows;
+  // 1. every agent senses, turns, moves
+  gl.disable(gl.BLEND);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, agents[1 - cur].fbo); gl.viewport(0, 0, AW, rows);
+  let u = pUpdate.u; gl.useProgram(pUpdate.p);
+  bind(0, agents[cur].tex, u.uAgents); bind(1, trail[tc].tex, u.uTrail); bind(2, maskTex, u.uMask);
+  gl.uniform2f(u.uSim, SW, SH); gl.uniform2f(u.uMouse, mouse.x, mouse.y);
+  gl.uniform1i(u.uAW, AW); gl.uniform1ui(u.uFrame, frameNo++);
+  gl.uniform1f(u.uSA, P.SA); gl.uniform1f(u.uRA, P.RA); gl.uniform1f(u.uSO, P.SO * sc); gl.uniform1f(u.uSS, P.SS * sc);
+  gl.uniform1f(u.uRepel, P.repel); gl.uniform1f(u.uJitter, P.jitter);
+  gl.uniform1f(u.uMaskGain, P.maskGain); gl.uniform1f(u.uRespawn, P.respawn);
+  gl.uniform1f(u.uMouseGain, P.mouseGain); gl.uniform1f(u.uBurst, mouse.down ? 110 * sc : 0);
+  tri(); cur = 1 - cur;
+  // 2. every agent leaves scent
+  gl.bindFramebuffer(gl.FRAMEBUFFER, trail[tc].fbo); gl.viewport(0, 0, SW, SH);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  u = pDeposit.u; gl.useProgram(pDeposit.p);
+  bind(0, agents[cur].tex, u.uAgents); gl.uniform1i(u.uAW, AW);
+  gl.uniform1f(u.uDep, 0.30 * (1 - P.decay) * (SW * SH) / N * 3);   // keeps mean brightness constant
+  gl.drawArrays(gl.POINTS, 0, N);
+  // 3. the scent spreads and fades
+  gl.disable(gl.BLEND);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, trail[1 - tc].fbo);
+  u = pDiffuse.u; gl.useProgram(pDiffuse.p);
+  bind(0, trail[tc].tex, u.uTrail); gl.uniform2f(u.uPx, 1 / SW, 1 / SH);
+  gl.uniform1f(u.uDiffuse, P.diffuse); gl.uniform1f(u.uDecay, P.decay);
+  tri(); tc = 1 - tc;
+}
+
+function render() {
+  gl.bindTexture(gl.TEXTURE_2D, trail[tc].tex); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, CW, CH);
+  const u = pRender.u; gl.useProgram(pRender.p);
+  bind(0, trail[tc].tex, u.uTrail); bind(1, tintTex, u.uImg); gl.uniform2f(u.uRes, CW, CH);
+  gl.uniform3fv(u.uP0, palNow.p[0]); gl.uniform3fv(u.uP1, palNow.p[1]); gl.uniform3fv(u.uP2, palNow.p[2]);
+  gl.uniform3fv(u.uBg, palNow.bg); gl.uniform1f(u.uExp, P.exp); gl.uniform1f(u.uTime, simTime); gl.uniform1f(u.uTint, P.tint);
+  tri();
+}
+
+/* ---------------------------------------------------------------- loop */
+let last = performance.now(), acc = 0, fps = 60, hot = 0, statT = 0;
+// Auto quality uses the GPU time of one step, not the frame rate: a display capped at 30 fps is not a slow GPU.
+const tq = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+let query = null, queryTick = 0;
+function setLevel(l) {
+  level = Math.max(0, Math.min(LEVELS.length - 1, l)); rows = LEVELS[level]; hot = 0;
+  $('count').textContent = count() + ' PARTICLES';
+  if (capTpl.includes('{n}')) $('caption').textContent = capText();
+}
+function pollQuery() {
+  if (!query || !gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) return;
+  if (!gl.getParameter(tq.GPU_DISJOINT_EXT)) {
+    const ms = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
+    // One step is timed. At 2x and 4x a frame holds more steps, so the budget for one step is smaller.
+    hot = ms * Math.max(1, speed) > 14 ? hot + 1 : 0;
+    // four slow readings in a row: use fewer particles, and say so
+    if (hot >= 4 && level > 0) { setLevel(level - 1); toast('FEWER PARTICLES · THE GPU IS AT ITS LIMIT'); }
+  }
+  gl.deleteQuery(query); query = null;
+}
+canvas.addEventListener('webglcontextlost', e => e.preventDefault());
+canvas.addEventListener('webglcontextrestored', () => location.reload());
+// Speed multiplies simulation time: more steps per frame, and the scenes change sooner. The sound keeps its own time.
+const SPEEDS = [1, 2, 4, 0.5];
+let speedIdx = 0, speed = 1;
+function setSpeed(i) {
+  speedIdx = ((i % SPEEDS.length) + SPEEDS.length) % SPEEDS.length; speed = SPEEDS[speedIdx];
+  $('bSpeed').textContent = 'Speed ' + (speed === 0.5 ? '½' : speed) + '×';
+}
+function tick(real) {
+  if (tq) pollQuery();
+  const dt = real * speed, most = Math.max(2, Math.ceil(2 * speed));
+  acc += dt; let n = 0;
+  // the margin stops 0-step and 2-step frames at exactly 60 Hz
+  while (acc >= 1 / 60 - 0.001 && n < most) {
+    const timed = tq && !query && n === 0 && (++queryTick % 30 === 0);
+    if (timed) { query = gl.createQuery(); gl.beginQuery(tq.TIME_ELAPSED_EXT, query); }
+    step();
+    if (timed) gl.endQuery(tq.TIME_ELAPSED_EXT);
+    acc -= 1 / 60; n++;
+  }
+  if (acc > 1 / 60) acc = 0;
+  // The GIF and the frame counter use real time, so a GIF shows the speed that is on screen.
+  // The scene clock gets only the time that was simulated. If the GPU cannot do all the steps (4x on a slow
+  // GPU), the scenes wait for the pattern and do not run ahead of it.
+  direct(n / 60); render(); gifGrab(real);
+  fps += (1 / Math.max(real, 1e-3) - fps) * 0.05;
+  if ((statT += real) > 0.5) { statT = 0; $('stats').textContent = Math.round(fps) + ' FPS · ' + CW + '×' + CH; }
+}
+function frame(now) {
+  requestAnimationFrame(frame);                            // first, so an error in one frame cannot stop the loop
+  if (gl.isContextLost()) return;
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  tick(dt);
+}
+
+/* ---------------------------------------------------------------- sound */
+// A slow generative pad: four detuned saw voices through one low-pass filter, with a feedback delay for space.
+// Browsers only allow audio after a user gesture, so it starts on the first click or key press.
+let AC = null, muted = false;
+const A = {};
+const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+function audioInit() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  AC = new Ctx();
+  const out = AC.createDynamicsCompressor(); out.connect(AC.destination);
+  A.tap = AC.createMediaStreamDestination(); out.connect(A.tap);          // the recorder takes its audio here
+  A.master = AC.createGain(); A.master.gain.value = 0; A.master.connect(out);
+  A.bus = AC.createGain(); A.bus.connect(A.master);
+  const delay = AC.createDelay(1), fb = AC.createGain(), damp = AC.createBiquadFilter(), wet = AC.createGain();
+  delay.delayTime.value = 0.43; fb.gain.value = 0.52; damp.type = 'lowpass'; damp.frequency.value = 1700; wet.gain.value = 0.55;
+  A.bus.connect(delay); delay.connect(damp); damp.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(A.master);
+  A.filter = AC.createBiquadFilter(); A.filter.type = 'lowpass'; A.filter.frequency.value = 420; A.filter.Q.value = 0.9; A.filter.connect(A.bus);
+  const lfo = AC.createOscillator(), lfoGain = AC.createGain();
+  lfo.frequency.value = 0.07; lfoGain.gain.value = 160; lfo.connect(lfoGain); lfoGain.connect(A.filter.frequency); lfo.start();
+  A.voices = [0, 1, 2, 3].map(i => {
+    const g = AC.createGain(); g.gain.value = [0.16, 0.12, 0.09, 0.07][i]; g.connect(A.filter);
+    return [-7, 7].map(cents => { const o = AC.createOscillator(); o.type = 'sawtooth'; o.detune.value = cents; o.connect(g); o.start(); return o; });
+  });
+  A.sub = AC.createOscillator(); A.sub.type = 'sine';
+  const subGain = AC.createGain(); subGain.gain.value = 0.22; A.sub.connect(subGain); subGain.connect(A.bus); A.sub.start();
+  A.noise = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+  const nd = A.noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  setChord(SCENES[sceneIdx].ch, maskOn, 0.01);
+  A.master.gain.setTargetAtTime(muted ? 0 : 0.5, AC.currentTime, 1.2);
+}
+function setChord(ch, bright, glide = 1.4) {
+  const t = AC.currentTime;
+  A.voices.forEach((pair, i) => pair.forEach(o => o.frequency.setTargetAtTime(hz(ch[i]), t, glide)));
+  A.sub.frequency.setTargetAtTime(hz(ch[0]), t, glide);
+  A.filter.frequency.setTargetAtTime(bright ? 1500 : 520, t, 1.8);        // word scenes open the filter
+}
+function whoosh() {
+  const t = AC.currentTime, src = AC.createBufferSource(), bp = AC.createBiquadFilter(), g = AC.createGain();
+  src.buffer = A.noise; bp.type = 'bandpass'; bp.Q.value = 1.3;
+  bp.frequency.setValueAtTime(240, t); bp.frequency.exponentialRampToValueAtTime(2600, t + 1.5);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1, t + 0.9); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.9);
+  src.connect(bp); bp.connect(g); g.connect(A.bus); src.start(t); src.stop(t + 2);
+}
+function toggleMute() {
+  if (!AC) { muted = false; audioInit(); return; }
+  muted = !muted; A.master.gain.setTargetAtTime(muted ? 0 : 0.5, AC.currentTime, 0.3);
+}
+
+/* ---------------------------------------------------------------- labels and files */
+const labels = { rec: '', gif: '', msg: '' };
+function label(key, text) {
+  labels[key] = text;
+  const all = Object.values(labels).filter(Boolean).join('  ·  '), el = $('rec');
+  el.textContent = all; el.style.display = all ? 'block' : 'none';
+}
+function recLabel(t) { label('rec', t); }
+let msgTimer = 0;
+function toast(t) { label('msg', t); clearTimeout(msgTimer); msgTimer = setTimeout(() => label('msg', ''), 6000); }
+const FILE_STEM = 'clifton-and-fable';
+function saveBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+/* ---------------------------------------------------------------- video recorder */
+// In the show, V arms the recorder. It starts at the next loop mark and stops at the one after: exactly one
+// loop, title to title. With a typed word or an image on screen, V records a 10 second clip at once.
+// It records the canvas and the sound. The text overlay is not part of the canvas.
+// MP4 (H.264) is first. WebM is the fallback for a browser that cannot record MP4.
+const REC_TYPES = [
+  ['video/mp4;codecs=avc1.64002A,mp4a.40.2', 'mp4'], ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'mp4'],
+  ['video/mp4;codecs=avc1,mp4a.40.2', 'mp4'], ['video/mp4', 'mp4'],
+  ['video/webm;codecs=h264,opus', 'webm'], ['video/webm;codecs=vp9,opus', 'webm'], ['video/webm;codecs=vp8,opus', 'webm'], ['video/webm', 'webm'],
+];
+const CLIP_SECONDS = 10;
+let rec = null, recArmed = false, recLoop = false, recTimer = 0, recChunks = [], recDiscard = false;
+function stopRec() { if (rec && rec.state !== 'inactive') rec.stop(); }
+// The loop mark only fires in auto mode. Anything that leaves auto mode must end the recording, or it never stops.
+// A loop that ends this way is not a loop, so it is discarded. A clip is only shorter, so it is saved.
+function cancelRec() {
+  if (rec && rec.state !== 'inactive') { recDiscard = recLoop; rec.stop(); }
+  if (recArmed) { recArmed = false; recLabel(''); }
+}
+function startRec(seconds) {
+  let stream = null;
+  try {
+    stream = canvas.captureStream(60);
+    if (AC) A.tap.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+    const type = REC_TYPES.find(t => MediaRecorder.isTypeSupported(t[0]));
+    if (!type) throw new Error('this browser has no video format');
+    const r = new MediaRecorder(stream, { mimeType: type[0], videoBitsPerSecond: 16e6 });
+    const video = stream.getVideoTracks(), name = FILE_STEM + (seconds ? '-clip.' : '-loop.') + type[1];
+    let failed = false;
+    recChunks = []; recDiscard = false;
+    r.ondataavailable = e => { if (e.data.size) recChunks.push(e.data); };
+    r.onerror = () => { failed = true; };
+    r.onstop = () => {
+      const blob = new Blob(recChunks, { type: type[0].split(';')[0] });
+      video.forEach(t => t.stop());
+      clearTimeout(recTimer);
+      rec = null; recChunks = []; recLabel('');
+      if (recDiscard) { recDiscard = false; toast('THE LOOP RECORDING WAS STOPPED · NO FILE WAS SAVED'); return; }
+      if (!blob.size) { toast('THE RECORDER MADE NO DATA · NO FILE WAS SAVED'); return; }
+      if (failed) toast('THE RECORDER STOPPED EARLY · THE FILE IS NOT COMPLETE');
+      (window.__recSink || saveBlob)(blob, name);
+    };
+    r.start(1000);
+    rec = r; recLoop = !seconds;
+    // A clip stops on the real clock. The simulation clock runs slow at a low frame rate and stops in a hidden tab.
+    clearTimeout(recTimer);
+    if (seconds) recTimer = setTimeout(() => { if (rec === r) stopRec(); }, seconds * 1000);
+    recLabel(seconds ? '● REC · ' + seconds + ' S CLIP · ' + type[1].toUpperCase() : '● REC · ONE LOOP · ' + type[1].toUpperCase());
+  } catch (err) {
+    if (stream) stream.getVideoTracks().forEach(t => t.stop());
+    rec = null; recLabel(''); toast('RECORDING DID NOT START: ' + String(err.message || err).toUpperCase());
+  }
+}
+function onLoopMark() {
+  if (rec) { if (recLoop) stopRec(); return; }
+  if (!recArmed) return;
+  recArmed = false;
+  startRec(0);
+}
+function toggleRec() {
+  if (rec) { stopRec(); return; }
+  if (!window.MediaRecorder || !canvas.captureStream) { toast('RECORDING IS NOT AVAILABLE IN THIS BROWSER'); return; }
+  if (!auto) { startRec(CLIP_SECONDS); return; }
+  recArmed = !recArmed;
+  recLabel(recArmed ? 'REC ARMED · STARTS AT THE NEXT TITLE' : '');
+}
+
+/* ---------------------------------------------------------------- GIF */
+// G takes 50 frames (4 seconds at 12.5 frames per second, 360 x 640), then writes a GIF89a file in the page:
+// one colour table for all frames (median cut on a 15-bit histogram), then LZW compression per frame.
+const GIF = { w: 360, h: 640, n: 50, step: 0.08, frames: null, hist: null, acc: 0, busy: false };
+const gifCanvas = document.createElement('canvas');
+const gifCtx = gifCanvas.getContext('2d', { willReadFrequently: true });
+function gifStart() {
+  if (GIF.frames || GIF.busy) { toast('THE GIF IS NOT READY YET'); return; }
+  // The size follows the frame shape. A new canvas size resets the context, so set the quality each time.
+  GIF.w = FORMATS[fmt].gw; GIF.h = FORMATS[fmt].gh;
+  gifCanvas.width = GIF.w; gifCanvas.height = GIF.h;
+  // a 3x reduction: the default quality makes fine veins shimmer
+  gifCtx.imageSmoothingQuality = 'high';
+  GIF.frames = []; GIF.hist = new Uint32Array(32768); GIF.acc = GIF.step;   // take the first frame at once
+  label('gif', 'GIF · RECORDING 4 S');
+}
+function gifGrab(dt) {
+  // Call this directly after render(): the drawing buffer is only valid until the browser shows the frame.
+  if (!GIF.frames) return;
+  GIF.acc += dt;
+  if (GIF.acc < GIF.step) return;
+  GIF.acc = Math.min(GIF.acc - GIF.step, GIF.step);
+  gifCtx.drawImage(canvas, 0, 0, GIF.w, GIF.h);
+  const d = gifCtx.getImageData(0, 0, GIF.w, GIF.h).data, f = new Uint16Array(GIF.w * GIF.h);
+  for (let i = 0, j = 0; i < f.length; i++, j += 4) {
+    const b = (d[j] >> 3) << 10 | (d[j + 1] >> 3) << 5 | d[j + 2] >> 3;
+    f[i] = b; GIF.hist[b]++;
+  }
+  GIF.frames.push(f);
+  if (GIF.frames.length >= GIF.n) gifEncode();
+}
+function Bytes() {
+  let b = new Uint8Array(1 << 20), n = 0;
+  const need = k => { if (n + k > b.length) { const nb = new Uint8Array(Math.max(b.length * 2, n + k)); nb.set(b.subarray(0, n)); b = nb; } };
+  return {
+    u8(v) { need(1); b[n++] = v; },
+    u16(v) { need(2); b[n++] = v & 255; b[n++] = v >> 8; },
+    put(a) { need(a.length); b.set(a, n); n += a.length; },
+    done() { return b.subarray(0, n); },
+  };
+}
+function buildPalette(hist) {
+  const ch = [c => c >> 10, c => c >> 5 & 31, c => c & 31];
+  const box = cols => {
+    let n = 0; const lo = [31, 31, 31], hi = [0, 0, 0];
+    for (const c of cols) {
+      n += hist[c];
+      for (let k = 0; k < 3; k++) { const v = ch[k](c); if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+    }
+    let axis = 0;
+    for (let k = 1; k < 3; k++) if (hi[k] - lo[k] > hi[axis] - lo[axis]) axis = k;
+    return { cols, n, axis, span: hi[axis] - lo[axis] };
+  };
+  const all = [];
+  for (let i = 0; i < 32768; i++) if (hist[i]) all.push(i);
+  const boxes = [box(all)];
+  while (boxes.length < 256) {
+    let bi = -1, best = 0;
+    boxes.forEach((b, i) => { const s = b.span * b.n; if (b.cols.length > 1 && s > best) { best = s; bi = i; } });
+    if (bi < 0) break;
+    const b = boxes[bi], f = ch[b.axis];
+    b.cols.sort((p, q) => f(p) - f(q));
+    let run = 0, cut = 0;
+    while (cut < b.cols.length - 1) { run += hist[b.cols[cut]]; cut++; if (run >= b.n / 2) break; }
+    boxes.splice(bi, 1, box(b.cols.slice(0, cut)), box(b.cols.slice(cut)));
+  }
+  const pal = new Uint8Array(768), map = new Uint8Array(32768);
+  boxes.forEach((b, i) => {
+    let r = 0, g = 0, bl = 0;
+    for (const c of b.cols) { const w = hist[c]; r += w * ch[0](c); g += w * ch[1](c); bl += w * ch[2](c); map[c] = i; }
+    const k = b.n ? 255 / 31 / b.n : 0;
+    pal[i * 3] = Math.round(r * k); pal[i * 3 + 1] = Math.round(g * k); pal[i * 3 + 2] = Math.round(bl * k);
+  });
+  return { pal, map };
+}
+function lzw(idx, out) {
+  const MIN = 8, CLEAR = 256, EOI = 257, blk = new Uint8Array(255), dict = new Map();
+  let size = MIN + 1, next = EOI + 1, acc = 0, bits = 0, bn = 0;
+  const byte = v => { blk[bn++] = v; if (bn === 255) { out.u8(255); out.put(blk); bn = 0; } };
+  const emit = c => { acc |= c << bits; bits += size; while (bits >= 8) { byte(acc & 255); acc >>>= 8; bits -= 8; } };
+  out.u8(MIN); emit(CLEAR);
+  let pre = idx[0];
+  for (let i = 1; i < idx.length; i++) {
+    const k = idx[i], key = pre << 8 | k, hit = dict.get(key);
+    if (hit !== undefined) { pre = hit; continue; }
+    emit(pre);
+    if (next === 4096) { emit(CLEAR); dict.clear(); size = MIN + 1; next = EOI + 1; }
+    else { if (next >= (1 << size)) size++; dict.set(key, next++); }
+    pre = k;
+  }
+  emit(pre); emit(EOI);
+  if (bits > 0) byte(acc & 255);
+  if (bn) { out.u8(bn); out.put(blk.subarray(0, bn)); }
+  out.u8(0);
+}
+async function gifEncode() {
+  const frames = GIF.frames, hist = GIF.hist, w = GIF.w, h = GIF.h;
+  GIF.frames = null; GIF.hist = null; GIF.busy = true;
+  try {
+    const { pal, map } = buildPalette(hist), out = Bytes(), idx = new Uint8Array(w * h);
+    out.put([71, 73, 70, 56, 57, 97]);                                    // "GIF89a"
+    out.u16(w); out.u16(h); out.put([0xF7, 0, 0]); out.put(pal);          // one global table of 256 colours
+    out.put([0x21, 0xFF, 11, 78, 69, 84, 83, 67, 65, 80, 69, 50, 46, 48, 3, 1, 0, 0, 0]);   // NETSCAPE2.0: loop forever
+    const delay = Math.round(GIF.step * 100);
+    for (let f = 0; f < frames.length; f++) {
+      label('gif', 'GIF · ENCODING ' + (f + 1) + ' OF ' + frames.length);
+      const src = frames[f];
+      for (let i = 0; i < idx.length; i++) idx[i] = map[src[i]];
+      out.put([0x21, 0xF9, 4, 0]); out.u16(delay); out.put([0, 0]);
+      out.u8(0x2C); out.u16(0); out.u16(0); out.u16(w); out.u16(h); out.u8(0);
+      lzw(idx, out);
+      await new Promise(r => setTimeout(r, 0));                           // let the picture keep moving
+    }
+    out.u8(0x3B);
+    (window.__gifSink || saveBlob)(new Blob([out.done()], { type: 'image/gif' }), FILE_STEM + '.gif');
+    label('gif', '');
+  } catch (err) {
+    label('gif', ''); toast('THE GIF WAS NOT MADE: ' + String(err.message || err).toUpperCase());
+  } finally { GIF.busy = false; }
+}
+
+/* ---------------------------------------------------------------- image */
+// The image stays on this computer. The page reads it into a canvas and sends it nowhere.
+let loadSeq = 0;
+async function loadImage(file) {
+  if (!file) return;
+  if (file.size > 40 * 1024 * 1024) { toast('THAT IMAGE IS LARGER THAN 40 MB'); return; }
+  // Two files in quick succession: the last one chosen wins, not the last one to finish decoding.
+  const mine = ++loadSeq;
+  // An <img> reads the size from the file header before it decodes the pixels, and it also accepts SVG.
+  // The size check stops a small file that would decode to a picture of many gigabytes.
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+    if (mine !== loadSeq) return;
+    // An SVG with no size of its own reports 0: give it a square.
+    const iw = img.naturalWidth || 1024, ih = img.naturalHeight || 1024;
+    if (iw * ih > 64e6 || Math.max(iw, ih) > 16384) { toast('THAT IMAGE HAS TOO MANY PIXELS'); return; }
+    if (!drawImageMask(img, iw, ih)) { toast('THAT IMAGE HAS NO SHAPE TO DRAW'); return; }
+    lastImg = { img, iw, ih };                     // kept so a change of frame shape can draw it again
+  } catch (err) {
+    toast('THIS BROWSER CANNOT READ THAT FILE AS AN IMAGE'); return;
+  } finally { URL.revokeObjectURL(url); }
+  cancelRec();
+  auto = false; maskOn = true; tintT = 1;
+  T = { ...PRESETS.glyph };
+  seedGlyphs();
+  setCaption('Your image, drawn by {n} particles.');
+  toast('MP4 OR GIF SAVES IT · NEXT RETURNS TO THE SHOW');
+}
+$('file').addEventListener('change', e => { loadImage(e.target.files[0]); e.target.value = ''; });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer && e.dataTransfer.files.length) loadImage(e.dataTransfer.files[0]); });
+
+/* ---------------------------------------------------------------- input */
+const aim = e => {
+  const r = canvas.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  mouse.x = (e.clientX - r.left) / r.width; mouse.y = 1 - (e.clientY - r.top) / r.height; mouse.moved = performance.now();
+};
+addEventListener('pointermove', aim);
+addEventListener('contextmenu', () => { mouse.down = false; });
+addEventListener('pointerdown', e => {
+  // Not for the buttons: the Sound button starts the sound itself. If the sound started here first, that same tap would mute it.
+  if (!(e.target.closest && e.target.closest('#bar'))) audioInit();
+  if (e.target === canvas && e.button === 0) { aim(e); mouse.down = true; }
+});
+addEventListener('pointerup', () => { mouse.down = false; });
+addEventListener('pointercancel', () => { mouse.down = false; });
+addEventListener('blur', () => { mouse.down = false; });
+
+const typeBox = $('type'), wordIn = $('word');
+function closeType() { typeBox.style.display = 'none'; wordIn.blur(); }
+wordIn.addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'Escape') closeType();
+  if (e.key === 'Enter') {
+    const w = wordIn.value.trim().toUpperCase(); closeType();
+    if (!w) return;
+    auto = false; maskOn = true; tintT = 1; cancelRec();
+    T = { ...PRESETS.glyph };
+    drawMask(w);
+    setCaption('Press Next to return to the show.');
+  }
+});
+wordIn.addEventListener('blur', () => { typeBox.style.display = 'none'; });
+
+// One action per key. The buttons call the same function.
+function act(k) {
+  if (k === 'm') { toggleMute(); return true; }
+  audioInit();
+  if (k === 'v') toggleRec();
+  else if (k === 'g') gifStart();
+  else if (k === 'i') $('file').click();
+  else if (k === ' ') {
+    // A loop recording runs title to title. A skipped scene would put a jump cut in the file.
+    if (rec && recLoop) toast('NEXT IS OFF DURING A LOOP RECORDING · V STOPS IT');
+    else { auto = true; enter(sceneIdx + 1); }
+  }
+  else if (k === 'h') document.body.classList.toggle('clean');
+  else if (k === 'f') {
+    // iPhone Safari has no requestFullscreen.
+    const el = document.documentElement;
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  }
+  else if (k === 'r') seedAgents();
+  else if (k >= '1' && k <= '4' && k.length === 1) setLevel(+k - 1);
+  else if (k === '-' || k === '_') setLevel(level - 1);
+  else if (k === '=' || k === '+') setLevel(level + 1);
+  else if (k === 's') setSpeed(speedIdx + 1);
+  else if (k === 'a') setFormat(fmt + 1);
+  else if (k === 't') { typeBox.style.display = 'block'; wordIn.value = ''; wordIn.focus(); }
+  else if (k === 'escape') { if (!auto) { auto = true; enter(sceneIdx + 1); } }
+  else return false;
+  return true;
+}
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;   // leave browser shortcuts alone
+  const k = e.key.toLowerCase();
+  if (act(k) && (k === ' ' || k === 't')) e.preventDefault();
+});
+for (const b of document.querySelectorAll('#bar button')) {
+  // Blur after the click: a focused button would also fire on Space, and the scene would change twice.
+  // closeType first: the button does not take focus, so the type box gets no blur event to close it.
+  b.addEventListener('click', e => { e.currentTarget.blur(); closeType(); act(b.dataset.k); });
+  // A press that is dragged off the button gives no click, so stop the button from taking focus at all.
+  b.addEventListener('mousedown', e => e.preventDefault());
+}
+
+/* ---------------------------------------------------------------- test hooks */
+// Deterministic fast-forward and a measurement of where the agents are.
+window.__advance = (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) { step(); direct(dt); } render(); return frameNo; };
+window.__tick = dt => tick(dt);
+window.__goto = i => { auto = false; cancelRec(); enter(i); return SCENES[sceneIdx].word || SCENES[sceneIdx].preset; };
+window.__auto = () => { auto = true; };
+window.__probe = () => {
+  const buf = new Float32Array(AW * rows * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, agents[cur].fbo);
+  gl.readPixels(0, 0, AW, rows, gl.RGBA, gl.FLOAT, buf);
+  const m = maskCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, SW, SH).data;
+  let area = 0; for (let i = 1; i < m.length; i += 4) if (m[i] > 127) area++;
+  let inside = 0, bad = 0;
+  for (let i = 0; i < AW * rows; i++) {
+    const x = buf[i * 4], y = buf[i * 4 + 1];
+    if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) { bad++; continue; }
+    const px = Math.min(SW - 1, x * SW | 0), py = Math.min(SH - 1, (1 - y) * SH | 0);
+    if (m[(py * SW + px) * 4 + 1] > 127) inside++;
+  }
+  return { agents: AW * rows, sim: SW + 'x' + SH, canvas: canvas.width + 'x' + canvas.height, fps: Math.round(fps), frames: frameNo,
+           scene: sceneIdx, auto, word: maskText, tint: +P.tint.toFixed(3), rec: rec ? rec.state : null, recType: rec ? rec.mimeType : null,
+           gifFrames: GIF.frames ? GIF.frames.length : null, gifBusy: GIF.busy,
+           textArea: +(area / (SW * SH)).toFixed(4), agentsInText: +(inside / (AW * rows)).toFixed(4), badAgents: bad, glError: gl.getError() };
+};
+
+// Start on the finished title: agents are seeded inside the letters and the word forces are already at full strength.
+setFormat(0, true); setLevel(level); enter(0); seedGlyphs();
+P.maskGain = MASK_GAIN; P.respawn = RESPAWN; P.tint = 1; P.exp = T.exp * 0.62;
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
