@@ -245,11 +245,21 @@
   // ---------- light / dark switch (the saved choice is applied early, in the page head) ----------
   var root = document.documentElement;
   var themeBtn = document.getElementById('theme');
+  // The theme-color tags pick a colour from the system setting only. Once the visitor has
+  // chosen a theme, write that theme's colour into both, so the browser bar matches the page.
+  var themeMetas = document.querySelectorAll('meta[name="theme-color"]');
+  var THEME_BAR = { light: '#F3F4F1', dark: '#0E1110' };
+  function syncThemeBar() {
+    var c = THEME_BAR[root.getAttribute('data-theme')];
+    if (c) Array.prototype.forEach.call(themeMetas, function (m) { m.setAttribute('content', c); });
+  }
+  syncThemeBar();
   if (themeBtn) themeBtn.addEventListener('click', function () {
     var set = root.getAttribute('data-theme');
     var dark = set ? set === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
     var next = dark ? 'light' : 'dark';
     root.setAttribute('data-theme', next);
     store.set('pf-theme', next);
+    syncThemeBar();
   });
 })();

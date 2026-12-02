@@ -763,6 +763,54 @@ spec('a saved theme value that is neither dark nor light is ignored', async (t) 
   assert.deepEqual(s, { bg: 'rgb(243, 244, 241)', attr: false });
 });
 
+// ---------- browser bar colour (theme-color meta tags, in document order: light, dark) ----------
+
+const THEME_TAGS = `[...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.getAttribute('content'))`;
+
+spec('theme bar: clicking the theme button sets both theme-color tags to the new theme colour', async (t) => {
+  const page = await openPage(t, { scheme: 'light' });
+  await page.goto('/');
+  await page.ev(`document.getElementById('theme').click()`);
+  assert.deepEqual(await page.ev(THEME_TAGS), ['#0E1110', '#0E1110']);
+});
+
+spec('theme bar: a second click sets both theme-color tags back to the light colour', async (t) => {
+  const page = await openPage(t, { scheme: 'light' });
+  await page.goto('/');
+  await page.ev(`document.getElementById('theme').click()`);
+  await page.ev(`document.getElementById('theme').click()`);
+  assert.deepEqual(await page.ev(THEME_TAGS), ['#F3F4F1', '#F3F4F1']);
+});
+
+spec('theme bar: a saved dark choice sets both theme-color tags on load', async (t) => {
+  const page = await openPage(t, { scheme: 'light' });
+  await page.goto('/');
+  await page.ev(`localStorage.setItem('pf-theme', 'dark')`);
+  await page.goto('/');
+  assert.deepEqual(await page.ev(THEME_TAGS), ['#0E1110', '#0E1110']);
+});
+
+// The dark tag starts as #0E1110, so a saved light choice on a dark system changes it.
+spec('theme bar: a saved light choice on a dark system sets both theme-color tags to light', async (t) => {
+  const page = await openPage(t, { scheme: 'dark' });
+  await page.goto('/');
+  await page.ev(`localStorage.setItem('pf-theme', 'light')`);
+  await page.goto('/');
+  assert.deepEqual(await page.ev(THEME_TAGS), ['#F3F4F1', '#F3F4F1']);
+});
+
+spec('theme bar: with no saved choice on a light system, the tags keep their original colours', async (t) => {
+  const page = await openPage(t, { scheme: 'light' });
+  await page.goto('/');
+  assert.deepEqual(await page.ev(THEME_TAGS), ['#F3F4F1', '#0E1110']);
+});
+
+spec('theme bar: with no saved choice on a dark system, the tags keep their original colours', async (t) => {
+  const page = await openPage(t, { scheme: 'dark' });
+  await page.goto('/');
+  assert.deepEqual(await page.ev(THEME_TAGS), ['#F3F4F1', '#0E1110']);
+});
+
 // Private browsing can make localStorage throw on every access. The page must still work.
 const BLOCK_STORAGE = `Object.defineProperty(window, 'localStorage', {
   configurable: true,
@@ -877,6 +925,65 @@ spec('phone: the filter bar stays pinned at the top over the project list, and l
   assert.equal(atAbout.shown && atAbout.onTop, false, 'bar should not cover the About section');
 });
 
+// The address is the last cell of the facts box. It must span the box and stay on one line.
+spec('phone: the DivorceBuddy address cell spans the full width of the facts box', async (t) => {
+  const page = await openPage(t, PHONE);
+  await page.goto('/#p-divorcebuddy');
+  const s = await page.ev(`(() => {
+    const box = document.querySelector('.facts').getBoundingClientRect();
+    const cell = document.getElementById('s-domain').parentElement.getBoundingClientRect();
+    return { address: document.getElementById('s-domain').textContent, insetLeft: Math.round(cell.left - box.left), insetRight: Math.round(box.right - cell.right) };
+  })()`);
+  // The box has a 1 px border on each side, so a full-width cell sits 1 px in from each edge.
+  assert.deepEqual(s, { address: 'daily-log-blond.vercel.app', insetLeft: 1, insetRight: 1 });
+});
+
+spec('phone: the DivorceBuddy address fits on one line', async (t) => {
+  const page = await openPage(t, PHONE);
+  await page.goto('/#p-divorcebuddy');
+  const s = await page.ev(`(() => {
+    const dd = document.getElementById('s-domain');
+    const range = document.createRange();
+    range.selectNodeContents(dd);
+    return { address: dd.textContent, lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size };
+  })()`);
+  assert.deepEqual(s, { address: 'daily-log-blond.vercel.app', lines: 1 });
+});
+
+spec('phone: Status and Type share the first row of the facts box, half each', async (t) => {
+  const page = await openPage(t, PHONE);
+  await page.goto('/#p-divorcebuddy');
+  const s = await page.ev(`(() => {
+    const box = document.querySelector('.facts').getBoundingClientRect();
+    const [st, ty] = [...document.querySelectorAll('.facts > div')].map((d) => d.getBoundingClientRect());
+    return { sameRow: Math.round(st.top) === Math.round(ty.top), halves: Math.abs(st.width - ty.width) <= 1 && st.width > box.width * 0.45 };
+  })()`);
+  assert.deepEqual(s, { sameRow: true, halves: true });
+});
+
+spec('phone: the CRM address cell spans the full width of the facts box', async (t) => {
+  const page = await openPage(t, PHONE);
+  await page.goto('/#p-crm');
+  const s = await page.ev(`(() => {
+    const box = document.querySelector('.facts').getBoundingClientRect();
+    const cell = document.getElementById('s-domain').parentElement.getBoundingClientRect();
+    return { address: document.getElementById('s-domain').textContent, insetLeft: Math.round(cell.left - box.left), insetRight: Math.round(box.right - cell.right) };
+  })()`);
+  assert.deepEqual(s, { address: 'crm.getbrian.xyz', insetLeft: 1, insetRight: 1 });
+});
+
+spec('phone: the CRM address fits on one line', async (t) => {
+  const page = await openPage(t, PHONE);
+  await page.goto('/#p-crm');
+  const s = await page.ev(`(() => {
+    const dd = document.getElementById('s-domain');
+    const range = document.createRange();
+    range.selectNodeContents(dd);
+    return { address: dd.textContent, lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size };
+  })()`);
+  assert.deepEqual(s, { address: 'crm.getbrian.xyz', lines: 1 });
+});
+
 // ---------- desktop ----------
 
 spec('desktop: no sideways scroll', async (t) => {
@@ -959,6 +1066,30 @@ spec('desktop: the Contact tab is current at the bottom of the page', async (t) 
   await page.goto('/');
   await page.scrollSettled(`window.scrollTo(0, document.documentElement.scrollHeight)`);
   assert.equal(await page.ev(`document.querySelector('.top__links [data-nav="contact"]').getAttribute('aria-current')`), 'true');
+});
+
+// The drawer slides in from the right, so the geometry is read only after its animation has finished.
+// The old bar had 8 px of right padding and its focus ring looked cut at the edge. The ring reaches
+// 4 px out, so 16 px leaves clear space round it; 8 px (the old value) must fail.
+spec('desktop: the Close button sits at least 16 px inside the drawer right edge', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  await openProject(page, 'crm');
+  await page.transitionsDone('#sheet');
+  const gap = await page.ev(`Math.round(document.getElementById('sheet').getBoundingClientRect().right - document.getElementById('s-close').getBoundingClientRect().right)`);
+  assert.ok(gap >= 16, `the Close button is ${gap} px from the drawer right edge, less than 16 px`);
+});
+
+spec('desktop: the panel count starts at the same left edge as the title', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  await openProject(page, 'crm');
+  await page.transitionsDone('#sheet');
+  const s = await page.ev(`({
+    count: document.getElementById('s-count').getBoundingClientRect().left,
+    name: document.getElementById('s-name').getBoundingClientRect().left
+  })`);
+  assert.ok(Math.abs(s.count - s.name) <= 1, `the count starts at ${s.count} px and the title at ${s.name} px`);
 });
 
 // ---------- load ----------

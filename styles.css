@@ -234,8 +234,10 @@ dialog.sheet[open] { display: flex; flex-direction: column; animation: up .28s c
 .sheet__img img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
 .sheet h2 { font-size: 28px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.1; }
 .sheet__kind { color: var(--muted); margin-top: 4px; }
-.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: 0; }
+/* Status and Type share the first row; the address gets a full row so a domain does not break mid-word. */
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: 0; }
 .facts div { background: var(--surface); padding: 10px 12px; min-width: 0; }
+.facts div:last-child { grid-column: 1 / -1; }
 .facts dt { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .facts dd { margin: 2px 0 0; font-size: 14.5px; font-weight: 500; overflow-wrap: anywhere; }
 .sheet__desc { margin: 0; font-size: 17px; }
@@ -280,6 +282,8 @@ dialog.sheet[open] { display: flex; flex-direction: column; animation: up .28s c
   dialog.sheet { margin: 0 0 0 auto; height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh; width: min(580px, 100%); border-radius: 0; }
   dialog.sheet[open] { animation-name: side; }
   .sheet__grip { display: none; }
+  /* Room for the Close button's focus ring, and the count lines up with the body text. */
+  .sheet__bar { padding: 16px 20px 4px 28px; }
   .sheet__body { padding: 8px 28px 28px; gap: 20px; }
   .sheet h2 { font-size: 34px; }
 }
