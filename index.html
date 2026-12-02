@@ -2,339 +2,212 @@
 <html lang="en-GB">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Clifton Flack | Portfolio</title>
-  <meta name="description" content="From idea to cost-effective execution. Clifton Flack uses Ai to bring ideas to life: business tools, ventures, websites and experiments.">
-  <meta name="theme-color" content="#0A1D3B">
+  <meta name="description" content="Clifton Flack builds ideas to find out if they work, and ties each one to a number. 17 projects made with Ai: business tools, ventures, websites and experiments.">
+  <meta name="theme-color" content="#F3F4F1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0E1110" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Clifton Flack | From idea to cost-effective execution">
-  <meta property="og:description" content="Accelerated development that pairs human experience with super intelligence. Business tools, ventures, websites and experiments, all live or in build.">
+  <meta property="og:title" content="Clifton Flack | Portfolio">
+  <meta property="og:description" content="I build ideas to find out if they work. 17 projects made with Ai: business tools, ventures, websites and experiments.">
   <meta property="og:url" content="https://cliftonai.vercel.app/">
   <meta property="og:image" content="https://cliftonai.vercel.app/img/og.jpg">
-  <meta property="og:image:alt" content="Clifton Flack: From idea to cost-effective execution.">
+  <meta property="og:image:alt" content="Clifton Flack. Ideas are cheap. I build them to find out.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://cliftonai.vercel.app/">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script>
+    document.documentElement.classList.add('js');
+    try { var t = localStorage.getItem('pf-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="/styles.css">
+  <script src="/site.js" defer></script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
+  <a class="skip" href="#groups">Skip to the projects</a>
 
   <header class="top">
-    <div class="wrap top__inner">
-      <a class="wordmark" href="#main">Clifton Flack</a>
-      <nav class="nav" aria-label="Main">
-        <details class="menu">
-          <summary>Portfolio</summary>
-          <ul class="menu__list">
-            <li><a href="#tools">Business Tools</a></li>
-            <li><a href="#ideas">Business Ideas</a></li>
-            <li><a href="#websites">Websites &amp; More</a></li>
-            <li><a href="#fun">For fun</a></li>
-          </ul>
-        </details>
-        <a href="#about">About me</a>
+    <div class="wrap top__in">
+      <a class="name" href="#work">Clifton Flack</a>
+      <nav class="top__links" aria-label="Main">
+        <a href="#work" data-nav="work">Work</a>
+        <a href="#about" data-nav="about">About</a>
+        <a href="#contact" data-nav="contact">Contact</a>
       </nav>
-      <a class="btn btn--small top__cta" href="#contact">Contact me</a>
+      <button class="theme" id="theme" type="button" aria-label="Switch between light and dark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor"/></svg>
+      </button>
     </div>
   </header>
 
-  <main id="main">
-    <section class="hero">
-      <div class="wrap">
-        <p class="eyebrow">I use Ai to bring dreams to life.</p>
-        <h1 class="hero__title">From idea to <span class="nowrap">cost-effective</span> execution.</h1>
-        <p class="hero__lede">I offer accelerated development by harnessing human experience to super intelligence. Ai does the heavy lifting; experience decides what is worth building. Everything below is live or in build.</p>
-        <div class="hero__actions">
-          <a class="btn" href="#tools">See the portfolio</a>
-          <a class="btn btn--ghost" href="https://app.lemcal.com/@cliftonflack1" rel="noopener">Book a call</a>
+  <main class="wrap layout" id="work">
+    <div class="rail">
+      <section class="intro" aria-labelledby="hello">
+        <h1 id="hello">Ideas are cheap. <span>I build them to find out.</span></h1>
+        <p>I would rather make a working version than write a plan about it. Then I judge it by a number: hours saved, cost avoided or revenue gained. Everything here is made with Ai, live or in progress.</p>
+        <ul class="stats" aria-label="Summary">
+          <li><b>17</b><span>projects</span></li>
+          <li><b>13</b><span>live now</span></li>
+          <li><b>4</b><span>kinds of work</span></li>
+        </ul>
+      </section>
+      <div class="filters" id="filters">
+        <div class="chips" id="chips" role="group" aria-label="Filter the projects">
+          <button class="chip" type="button" data-cat="all" aria-pressed="true">All work <i>17</i></button>
+          <button class="chip" type="button" data-cat="tools" aria-pressed="false">Business tools <i>4</i></button>
+          <button class="chip" type="button" data-cat="ventures" aria-pressed="false">Ventures <i>3</i></button>
+          <button class="chip" type="button" data-cat="sites" aria-pressed="false">Websites <i>6</i></button>
+          <button class="chip" type="button" data-cat="play" aria-pressed="false">Experiments <i>4</i></button>
         </div>
-        <dl class="facts">
-          <div><dt>Now</dt><dd>Chief Commercial Officer, SLA Pharma</dd></div>
-          <div><dt>Building</dt><dd>GetBrian, an applied-Ai studio that replaces rented software</dd></div>
-          <div><dt>Before</dt><dd>Founder and CEO of CiiTECH, a UK brand with annual sales above &pound;5 million</dd></div>
-        </dl>
-      </div>
-    </section>
-
-    <!-- 01 Business Tools -->
-    <section class="section" id="tools" aria-labelledby="tools-title">
-      <div class="wrap">
-        <header class="section__head">
-          <span class="section__num">01</span>
-          <h2 id="tools-title">Business Tools</h2>
-          <p>The GetBrian apps. Each one took an idea for replacing rented software and turned it into a working product that ran a real business first.</p>
-        </header>
-        <ul class="grid">
-          <li class="card">
-            <img src="/img/contentflow.webp" alt="ContentFlow home page" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag tag--live">Live</span><span class="card__kind">Content operations for WordPress</span></p>
-              <h3><a href="https://flow.getbrian.xyz" rel="noopener">ContentFlow</a></h3>
-              <p>One WordPress plugin: a theme, a writer, a reviewer, and the plumbing that gets you cited by Ai.</p>
-              <span class="card__url">Visit ContentFlow by Brian</span>
-            </div>
-          </li>
-          <li class="card">
-            <img src="/img/crm.webp" alt="CRM home page" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag tag--live">Live</span><span class="card__kind">Leisure and licensed property</span></p>
-              <h3><a href="https://crm.getbrian.xyz" rel="noopener">CRM</a></h3>
-              <p>The CRM for UK leisure property deals: listings, requirements, matching, KYC and a deal pipeline in one place.</p>
-              <span class="card__url">Visit CRM by Brian</span>
-            </div>
-          </li>
-          <li class="card">
-            <img src="/img/diffdoc.webp" alt="DiffDoc home page" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag tag--live">Live</span><span class="card__kind">Document comparison</span></p>
-              <h3><a href="https://diffdoc.getbrian.xyz" rel="noopener">DiffDoc</a></h3>
-              <p>See exactly what changed between two documents, in seconds.</p>
-              <span class="card__url">Visit DiffDoc by Brian</span>
-            </div>
-          </li>
-          <li class="card">
-            <img src="/img/dealmaker.webp" alt="DealMaker home page" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag tag--live">Live</span><span class="card__kind">Deal pipeline for small business</span></p>
-              <h3><a href="https://dealmaker.getbrian.xyz" rel="noopener">DealMaker</a></h3>
-              <p>One automated pipeline that runs your deals from first touch to close.</p>
-              <span class="card__url">Visit DealMaker by Brian</span>
-            </div>
-          </li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- 02 Business Ideas -->
-    <section class="section section--panel" id="ideas" aria-labelledby="ideas-title">
-      <div class="wrap">
-        <header class="section__head">
-          <span class="section__num">02</span>
-          <h2 id="ideas-title">Business Ideas</h2>
-          <p>New ventures, taken from a first idea to something people can use, at a fraction of the usual cost.</p>
-        </header>
-        <ul class="grid">
-          <li class="card">
-            <img src="/img/getforged.webp" alt="GetForged home page" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag tag--live">Live</span><span class="card__kind">Ai app marketplace</span></p>
-              <h3><a href="https://getforged.getbrian.xyz" rel="noopener">GetForged</a></h3>
-              <p>Connects developers who build with Ai to small businesses that need affordable Ai tools. Free listings, commission on sales.</p>
-              <span class="card__url">Visit GetForged Today</span>
-            </div>
-          </li>
-          <li class="card">
-            <img src="/img/bikeme.webp" alt="BikeMe home page" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag tag--live">Live</span><span class="card__kind">Voice-guided cycling</span></p>
-              <h3><a href="https://bikeme.getbrian.xyz" rel="noopener">BikeMe</a></h3>
-              <p>Cycling routes across London and the South East, with turn-by-turn voice directions.</p>
-              <span class="card__url">Visit BikeMe Today</span>
-            </div>
-          </li>
-          <li class="card">
-            <img src="/img/divorcebuddy.webp" alt="DivorceBuddy app screen" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag">Prototype</span><span class="card__kind">Separation record-keeping</span></p>
-              <h3><a href="https://daily-log-blond.vercel.app" rel="noopener">DivorceBuddy</a></h3>
-              <p>Log an expense, incident or note in under ten seconds, with proof, then export a dated record for a solicitor or mediator.</p>
-              <span class="card__url">Try the DivorceBuddy prototype</span>
-            </div>
-          </li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- 03 Websites & More -->
-    <section class="section" id="websites" aria-labelledby="websites-title">
-      <div class="wrap">
-        <header class="section__head">
-          <span class="section__num">03</span>
-          <h2 id="websites-title">Websites &amp; More</h2>
-          <p>Sites for clients, brands and ventures. Built fast, and each one in its own voice.</p>
-        </header>
-        <ul class="grid">
-          <li class="card">
-            <img src="/img/merlows.webp" alt="Merlows News home page" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag tag--live">Live</span><span class="card__kind">Independent journalism</span></p>
-              <h3><a href="https://merlows.com" rel="noopener">Merlows News</a></h3>
-              <p>An independent news and current-affairs site, with its own publishing pipeline behind it.</p>
-              <span class="card__url">Visit Merlows News</span>
-            </div>
-          </li>
-          <li class="card">
-            <img src="/img/unfiltered.webp" alt="UNFILTERED album site" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag tag--live">Live</span><span class="card__kind">Album and merch</span></p>
-              <h3><a href="https://merlow.space" rel="noopener">UNFILTERED</a></h3>
-              <p>The home of MERLOW's debut album: thirteen artists, one song, with listening links and a merch shop.</p>
-              <span class="card__url">Visit UNFILTERED</span>
-            </div>
-          </li>
-          <li class="card">
-            <img src="/img/risinglions.webp" alt="The Rising Lions home page" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag tag--live">Live</span><span class="card__kind">Trade platform</span></p>
-              <h3><a href="https://www.therisinglions.com" rel="noopener">The Rising Lions</a></h3>
-              <p>A B2B trade platform for Iranian exporters and international buyers: the Trade for Peace Initiative.</p>
-              <span class="card__url">Visit The Rising Lions</span>
-            </div>
-          </li>
-          <li class="card">
-            <img src="/img/hydrgel.webp" alt="HYDRGEL home page" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag tag--live">Live</span><span class="card__kind">Personal water purification</span></p>
-              <h3><a href="https://www.hydrgel.com" rel="noopener">HYDRGEL</a></h3>
-              <p>A Singapore water-treatment venture, with its own site and newsroom.</p>
-              <span class="card__url">Visit HYDRGEL</span>
-            </div>
-          </li>
-          <li class="card">
-            <img src="/img/vance.webp" alt="Vance Health Hub home page" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag tag--live">Live</span><span class="card__kind">Gut health knowledge hub</span></p>
-              <h3><a href="https://www.vancehealthhub.co.uk" rel="noopener">Vance Health Hub</a></h3>
-              <p>The public face of a private system: a free self-assessment, a 24/7 health assistant, and the stack that runs behind them.</p>
-              <span class="card__url">Visit Vance Health Hub</span>
-            </div>
-          </li>
-          <li class="card">
-            <img src="/img/blitzspirit.webp" alt="BlitzSpirit shop" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag tag--live">Live</span><span class="card__kind">British heritage apparel</span></p>
-              <h3><a href="https://blitz.getbrian.xyz" rel="noopener">BlitzSpirit</a></h3>
-              <p>T-shirts and caps. Ironic. Iconic. Printed in Britain.</p>
-              <span class="card__url">Visit BlitzSpirit</span>
-            </div>
-          </li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- 04 For fun -->
-    <section class="section section--panel" id="fun" aria-labelledby="fun-title">
-      <div class="wrap">
-        <header class="section__head">
-          <span class="section__num">04</span>
-          <h2 id="fun-title">For fun</h2>
-          <p>Experiments that started as "what if?" and became something you can play with.</p>
-        </header>
-        <ul class="grid">
-          <li class="card">
-            <img src="/img/empirely.webp" alt="Empirely game page" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag">Waitlist</span><span class="card__kind">Daily strategy game</span></p>
-              <h3><a href="https://empirely.getbrian.xyz" rel="noopener">Empirely</a></h3>
-              <p>Build a business one day at a time, against real economic, political and social events. Coming to iOS and Android.</p>
-              <span class="card__url">Join the Empirely waitlist</span>
-            </div>
-          </li>
-          <li class="card">
-            <img src="/img/gutxray.webp" alt="Gut X-Ray 3D view" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag">Prototype</span><span class="card__kind">3D anatomy in your webcam</span></p>
-              <h3><a href="https://vance-xray.vercel.app" rel="noopener">Gut X-Ray</a></h3>
-              <p>An educational 3D view of the digestive system, drawn over your own body through the webcam or turned by hand.</p>
-              <span class="card__url">Try Gut X-Ray</span>
-            </div>
-          </li>
-          <li class="card">
-            <img src="/img/resona.webp" alt="Resona music game" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag">In build</span><span class="card__kind">Music game</span></p>
-              <h3>Resona</h3>
-              <p>Ride the song, dodge the beat, play the melody.</p>
-              <span class="card__url">Coming soon</span>
-            </div>
-          </li>
-          <li class="card">
-            <img src="/img/livingink.webp" alt="Living Ink generative pattern" width="960" height="600" loading="lazy">
-            <div class="card__body">
-              <p class="card__meta"><span class="tag tag--live">Play</span><span class="card__kind">Generative art</span></p>
-              <h3><a href="/lab/living-ink">Living Ink</a></h3>
-              <p>Half a million particles follow three rules (sense, turn, move) and grow ink that looks alive. No leader, no plan.</p>
-              <span class="card__url">Try Living Ink</span>
-            </div>
-          </li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- About me -->
-    <section class="section about" id="about" aria-labelledby="about-title">
-      <div class="wrap about__inner">
-        <div class="about__text">
-          <header class="section__head">
-            <span class="section__num">About me</span>
-            <h2 id="about-title">A commercial leader who builds.</h2>
-          </header>
-          <p>I am Chief Commercial Officer at SLA Pharma, a specialty pharmaceutical company focused on gastrointestinal treatments. I am also co-owner of HYDRGEL, a water-purification venture in Singapore, and I run GetBrian, my applied-Ai studio.</p>
-          <p>My career has been about turning ideas into revenue: digital marketing for international brands at McCann, two Israeli start-up ventures, and then CiiTECH, the UK cannabis healthcare company I founded and grew to annual sales above &pound;5 million.</p>
-          <p>Ai changes the cost of building. A small team can now produce like a large one. What it does not change is the need for judgement: knowing what to build, who it is for, and the evidence behind it. That is the experience I bring to every build.</p>
-          <blockquote class="about__quote">&ldquo;We can delegate production to Ai. We can&rsquo;t delegate accountability.&rdquo;</blockquote>
+        <div class="view" role="group" aria-label="Layout">
+          <button type="button" id="v-list" aria-pressed="true" aria-label="Show as a list">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
+          </button>
+          <button type="button" id="v-grid" aria-pressed="false" aria-label="Show as a grid">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
+          </button>
         </div>
-        <ol class="timeline" aria-label="Career">
-          <li><span class="timeline__when">2024 &ndash; now</span><span class="timeline__what">Chief Commercial Officer, SLA Pharma</span></li>
-          <li><span class="timeline__when">2023 &ndash; now</span><span class="timeline__what">Co-owner, HYDRGEL</span></li>
-          <li><span class="timeline__when">2022 &ndash; now</span><span class="timeline__what">GetBrian, applied-Ai studio</span></li>
-          <li><span class="timeline__when">2016 &ndash; 2023</span><span class="timeline__what">Founder and CEO, CiiTECH</span></li>
-          <li><span class="timeline__when">2014 &ndash; 2017</span><span class="timeline__what">Co-founder, iCAN and SUBS co-working</span></li>
-          <li><span class="timeline__when">2013 &ndash; 2014</span><span class="timeline__what">Head of Global Clients, McCann Erickson Israel</span></li>
-          <li><span class="timeline__when">Education</span><span class="timeline__what">Leeds Metropolitan University</span></li>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="groups" id="groups" data-filter="all" tabindex="-1">
+
+        <section class="group" data-cat="tools" aria-labelledby="g-tools">
+          <div class="section-h"><h2 id="g-tools">Business tools</h2><span>4</span></div>
+          <p class="group-note">Apps that replace rented software. Each one ran a real business first.</p>
+          <ul class="list n4">
+            <li data-slug="contentflow" data-status="live"><a class="row" href="https://flow.getbrian.xyz" rel="noopener"><span class="row__img"><img src="/img/contentflow.webp" alt="" width="960" height="600"></span><span class="row__name">ContentFlow</span><span class="row__kind">Content operations for WordPress</span><span class="status" data-s="live">Live</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">One WordPress plugin: a theme, a writer, a reviewer, and the plumbing that gets you cited by Ai.</p></li>
+            <li data-slug="crm" data-status="live"><a class="row" href="https://crm.getbrian.xyz" rel="noopener"><span class="row__img"><img src="/img/crm.webp" alt="" width="960" height="600"></span><span class="row__name">CRM</span><span class="row__kind">Leisure and licensed property</span><span class="status" data-s="live">Live</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">The CRM for UK leisure property deals: listings, requirements, matching, KYC and a deal pipeline in one place.</p></li>
+            <li data-slug="diffdoc" data-status="live"><a class="row" href="https://diffdoc.getbrian.xyz" rel="noopener"><span class="row__img"><img src="/img/diffdoc.webp" alt="" width="960" height="600"></span><span class="row__name">DiffDoc</span><span class="row__kind">Document comparison</span><span class="status" data-s="live">Live</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">See exactly what changed between two documents, in seconds.</p></li>
+            <li data-slug="dealmaker" data-status="live"><a class="row" href="https://dealmaker.getbrian.xyz" rel="noopener"><span class="row__img"><img src="/img/dealmaker.webp" alt="" width="960" height="600"></span><span class="row__name">DealMaker</span><span class="row__kind">Deal pipeline for small business</span><span class="status" data-s="live">Live</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">One automated pipeline that runs your deals from first touch to close.</p></li>
+          </ul>
+        </section>
+
+        <section class="group" data-cat="ventures" aria-labelledby="g-ventures">
+          <div class="section-h"><h2 id="g-ventures">Ventures</h2><span>3</span></div>
+          <p class="group-note">New businesses, taken from a first idea to something people can use.</p>
+          <ul class="list odd">
+            <li data-slug="getforged" data-status="live"><a class="row" href="https://getforged.getbrian.xyz" rel="noopener"><span class="row__img"><img src="/img/getforged.webp" alt="" width="960" height="600" loading="lazy"></span><span class="row__name">GetForged</span><span class="row__kind">Ai app marketplace</span><span class="status" data-s="live">Live</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">Connects developers who build with Ai to small businesses that need affordable Ai tools. Free listings, commission on sales.</p></li>
+            <li data-slug="bikeme" data-status="live"><a class="row" href="https://bikeme.getbrian.xyz" rel="noopener"><span class="row__img"><img src="/img/bikeme.webp" alt="" width="960" height="600" loading="lazy"></span><span class="row__name">BikeMe</span><span class="row__kind">Voice-guided cycling</span><span class="status" data-s="live">Live</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">Cycling routes across London and the South East, with turn-by-turn voice directions.</p></li>
+            <li data-slug="divorcebuddy" data-status="prototype"><a class="row" href="https://daily-log-blond.vercel.app" rel="noopener"><span class="row__img"><img src="/img/divorcebuddy.webp" alt="" width="960" height="600" loading="lazy"></span><span class="row__name">DivorceBuddy</span><span class="row__kind">Separation record-keeping</span><span class="status" data-s="prototype">Prototype</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">Log an expense, incident or note in under ten seconds, with proof, then export a dated record for a solicitor or mediator.</p></li>
+          </ul>
+        </section>
+
+        <section class="group" data-cat="sites" aria-labelledby="g-sites">
+          <div class="section-h"><h2 id="g-sites">Websites</h2><span>6</span></div>
+          <p class="group-note">Sites for brands and ventures, each in its own voice.</p>
+          <ul class="list">
+            <li data-slug="merlows" data-status="live"><a class="row" href="https://merlows.com" rel="noopener"><span class="row__img"><img src="/img/merlows.webp" alt="" width="960" height="600" loading="lazy"></span><span class="row__name">Merlows News</span><span class="row__kind">Independent journalism</span><span class="status" data-s="live">Live</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">An independent news and current-affairs site, with its own publishing pipeline behind it.</p></li>
+            <li data-slug="unfiltered" data-status="live"><a class="row" href="https://merlow.space" rel="noopener"><span class="row__img"><img src="/img/unfiltered.webp" alt="" width="960" height="600" loading="lazy"></span><span class="row__name">UNFILTERED</span><span class="row__kind">Album and merch</span><span class="status" data-s="live">Live</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">The home of MERLOW&rsquo;s debut album: thirteen artists, one song, with listening links and a merch shop.</p></li>
+            <li data-slug="risinglions" data-status="live"><a class="row" href="https://www.therisinglions.com" rel="noopener"><span class="row__img"><img src="/img/risinglions.webp" alt="" width="960" height="600" loading="lazy"></span><span class="row__name">The Rising Lions</span><span class="row__kind">Trade platform</span><span class="status" data-s="live">Live</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">A B2B trade platform for Iranian exporters and international buyers: the Trade for Peace Initiative.</p></li>
+            <li data-slug="hydrgel" data-status="live"><a class="row" href="https://www.hydrgel.com" rel="noopener"><span class="row__img"><img src="/img/hydrgel.webp" alt="" width="960" height="600" loading="lazy"></span><span class="row__name">HYDRGEL</span><span class="row__kind">Personal water purification</span><span class="status" data-s="live">Live</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">A Singapore water-treatment venture, with its own site and newsroom.</p></li>
+            <li data-slug="vance" data-status="live"><a class="row" href="https://www.vancehealthhub.co.uk" rel="noopener"><span class="row__img"><img src="/img/vance.webp" alt="" width="960" height="600" loading="lazy"></span><span class="row__name">Vance Health Hub</span><span class="row__kind">Gut health knowledge hub</span><span class="status" data-s="live">Live</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">The public face of a private system: a free self-assessment, a 24/7 health assistant, and the stack that runs behind them.</p></li>
+            <li data-slug="blitzspirit" data-status="live"><a class="row" href="https://blitz.getbrian.xyz" rel="noopener"><span class="row__img"><img src="/img/blitzspirit.webp" alt="" width="960" height="600" loading="lazy"></span><span class="row__name">BlitzSpirit</span><span class="row__kind">British heritage apparel</span><span class="status" data-s="live">Live</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">T-shirts and caps. Ironic. Iconic. Printed in Britain.</p></li>
+          </ul>
+        </section>
+
+        <section class="group" data-cat="play" aria-labelledby="g-play">
+          <div class="section-h"><h2 id="g-play">Experiments</h2><span>4</span></div>
+          <p class="group-note">Things that started as &ldquo;what if?&rdquo; and became something you can play with.</p>
+          <ul class="list n4">
+            <li data-slug="empirely" data-status="waitlist"><a class="row" href="https://empirely.getbrian.xyz" rel="noopener"><span class="row__img"><img src="/img/empirely.webp" alt="" width="960" height="600" loading="lazy"></span><span class="row__name">Empirely</span><span class="row__kind">Daily strategy game</span><span class="status" data-s="waitlist">Waitlist</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">Build a business one day at a time, against real economic, political and social events. Coming to iOS and Android.</p></li>
+            <li data-slug="gutxray" data-status="prototype"><a class="row" href="https://vance-xray.vercel.app" rel="noopener"><span class="row__img"><img src="/img/gutxray.webp" alt="" width="960" height="600" loading="lazy"></span><span class="row__name">Gut X-Ray</span><span class="row__kind">3D anatomy in your webcam</span><span class="status" data-s="prototype">Prototype</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">An educational 3D view of the digestive system, drawn over your own body through the webcam or turned by hand.</p></li>
+            <li data-slug="resona" data-status="inbuild"><a class="row" href="#g-play"><span class="row__img"><img src="/img/resona.webp" alt="" width="960" height="600" loading="lazy"></span><span class="row__name">Resona</span><span class="row__kind">Music game</span><span class="status" data-s="inbuild">In build</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">Ride the song, dodge the beat, play the melody.</p></li>
+            <li data-slug="livingink" data-status="playable"><a class="row" href="/lab/living-ink"><span class="row__img"><img src="/img/livingink.webp" alt="" width="960" height="600" loading="lazy"></span><span class="row__name">Living Ink</span><span class="row__kind">Generative art</span><span class="status" data-s="playable">Playable</span><svg class="row__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a><p class="row__desc">Half a million particles follow three rules (sense, turn, move) and grow ink that looks alive. No leader, no plan.</p></li>
+          </ul>
+        </section>
+
+      </div>
+
+      <section class="about" id="about" aria-labelledby="about-h">
+        <header>
+          <div class="section-h"><span class="lbl">About</span><span>Israel, UK</span></div>
+          <h2 class="big" id="about-h">How I work.</h2>
+        </header>
+        <ol class="ways" aria-label="How I work">
+          <li><b>Build it, then decide.</b><span>A working version answers questions that a plan cannot. I lead change by making it, not by describing it.</span></li>
+          <li><b>Every project gets a number.</b><span>Hours saved, cost avoided or revenue gained. If the number does not move, the project changes or it stops.</span></li>
+          <li><b>People decide. Ai does the work.</b><span>Ai can draft, sort and report. The decision stays with a person. We can delegate production to Ai; we can&rsquo;t delegate accountability.</span></li>
+          <li><b>Give people their time back.</b><span>The best tool is the one that removes the dull part of someone&rsquo;s day, so they spend it on the part only they can do.</span></li>
+          <li><b>Own it, don&rsquo;t rent it.</b><span>A business should own the systems it runs on. That is why GetBrian builds software for a business to keep, in place of another subscription.</span></li>
         </ol>
-      </div>
-    </section>
+        <div class="about__text">
+          <h3 class="about__sub">Where that comes from</h3>
+          <p>I founded <strong>CiiTECH</strong> and grew <strong>Provacan</strong> into the UK&rsquo;s leading CBD brand, with about &pound;5 million a year in direct sales. I have led a 36-person marketing team that managed more than $1 million a month in performance spend.</p>
+          <p>Today I put Ai to work across business development, marketing, regulatory and operations at <strong>SLA Pharma Group</strong>: custom Ai assistants, a meeting system that records decisions and actions once the CEO approves them, and daily reports that count the hours saved.</p>
+          <p>I live in Israel and work across the UK and Israel.</p>
+        </div>
+        <ol class="path" aria-label="Career">
+          <li><span class="when">2024&ndash;now</span><span class="what"><b>SLA Pharma Group</b><span>Chief Commercial Officer</span></span></li>
+          <li><span class="when">2023&ndash;now</span><span class="what"><b>HYDRGEL</b><span>Co-owner, Singapore</span></span></li>
+          <li><span class="when">2022&ndash;now</span><span class="what"><b>GetBrian</b><span>Applied-Ai studio</span></span></li>
+          <li><span class="when">2016&ndash;2023</span><span class="what"><b>CiiTECH</b><span>Founder and CEO. Grew Provacan to about &pound;5m a year</span></span></li>
+          <li><span class="when">2014&ndash;2017</span><span class="what"><b>iCAN and SUBS</b><span>Co-founder, co-working</span></span></li>
+          <li><span class="when">2013&ndash;2014</span><span class="what"><b>McCann Erickson Israel</b><span>Head of Global Clients</span></span></li>
+          <li><span class="when">Study</span><span class="what"><b>Leeds Metropolitan University</b><span>Education</span></span></li>
+        </ol>
+      </section>
 
-    <!-- Contact me -->
-    <section class="close" id="contact" aria-labelledby="contact-title">
-      <div class="wrap close__inner">
-        <div>
-          <h2 id="contact-title">Contact me</h2>
-          <p>Got an idea you want to bring to life? Book a call, and we can work out the fastest, most cost-effective way to build it.</p>
-          <p class="close__small">Want the detail first? <a href="https://www.getbrian.xyz/cliftonflack" rel="noopener">Read the case studies</a>.</p>
-        </div>
-        <div class="close__actions">
-          <a class="btn" href="https://app.lemcal.com/@cliftonflack1" rel="noopener">Book a call</a>
-          <a class="btn btn--ghost" href="https://www.linkedin.com/in/cliftonflack/" rel="noopener">Connect on LinkedIn</a>
-        </div>
-      </div>
-    </section>
+      <section class="contact" id="contact" aria-labelledby="contact-h">
+        <div class="section-h"><span class="lbl">Contact</span></div>
+        <h2 class="big" id="contact-h">Say hello.</h2>
+        <p>If something here is useful to you, or you want to compare notes on building with Ai, get in touch.</p>
+        <ul class="links">
+          <li><a href="https://www.linkedin.com/in/cliftonflack/" target="_blank" rel="noopener">LinkedIn <span>linkedin.com/in/cliftonflack &nearr;</span></a></li>
+          <li><a href="https://app.lemcal.com/@cliftonflack1" target="_blank" rel="noopener">Book a call <span>lemcal.com &nearr;</span></a></li>
+          <li><a href="https://www.getbrian.xyz/cliftonflack" target="_blank" rel="noopener">Case studies <span>getbrian.xyz &nearr;</span></a></li>
+        </ul>
+      </section>
+
+      <footer class="foot">
+        <span>&copy; 2026 Clifton Flack</span>
+        <a href="https://www.getbrian.xyz" rel="noopener">Built with GetBrian</a>
+      </footer>
+    </div>
   </main>
 
-  <footer class="foot">
-    <div class="wrap foot__inner">
-      <span>&copy; 2026 Clifton Flack</span>
-      <a class="lockup" href="https://www.getbrian.xyz" rel="noopener"><span class="lockup__pre">Built with</span><span class="lockup__get">Get</span><span class="lockup__brian">Brian</span></a>
-    </div>
-  </footer>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#work" data-nav="work" aria-current="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Work</a>
+    <a href="#about" data-nav="about" aria-current="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.7 4.2-5.5 7.5-5.5s6.2 1.8 7.5 5.5"/></svg>About</a>
+    <a href="#contact" data-nav="contact" aria-current="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6.5h16v11H4z"/><path d="m4.5 7 7.5 6 7.5-6"/></svg>Contact</a>
+  </nav>
 
-  <script>
-    // Portfolio menu: close it after a choice, on Escape, on a click outside,
-    // and when keyboard focus moves out of it.
-    (function () {
-      var menu = document.querySelector('.menu');
-      if (!menu) return;
-      menu.addEventListener('click', function (e) {
-        if (e.target.closest('.menu__list a')) menu.removeAttribute('open');
-      });
-      menu.addEventListener('focusout', function (e) {
-        if (menu.open && e.relatedTarget && !menu.contains(e.relatedTarget)) menu.removeAttribute('open');
-      });
-      document.addEventListener('click', function (e) {
-        if (menu.open && !menu.contains(e.target)) menu.removeAttribute('open');
-      });
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && menu.open) {
-          menu.removeAttribute('open');
-          menu.querySelector('summary').focus();
-        }
-      });
-    })();
-  </script>
+  <dialog class="sheet" id="sheet" aria-labelledby="s-name">
+    <span class="sheet__grip" aria-hidden="true"></span>
+    <div class="sheet__bar">
+      <span class="sheet__count" id="s-count"></span>
+      <button class="icon-btn" type="button" id="s-close" aria-label="Close">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg>
+      </button>
+    </div>
+    <div class="sheet__body" id="s-body">
+      <div class="sheet__img"><img id="s-img" alt="" width="960" height="600"></div>
+      <div><h2 id="s-name"></h2><div class="sheet__kind" id="s-kind"></div></div>
+      <dl class="facts">
+        <div><dt>Status</dt><dd><span class="status" id="s-status"></span></dd></div>
+        <div><dt>Type</dt><dd id="s-cat"></dd></div>
+        <div><dt>Address</dt><dd id="s-domain"></dd></div>
+      </dl>
+      <p class="sheet__desc" id="s-desc"></p>
+      <p class="sheet__note" id="s-note" hidden></p>
+    </div>
+    <div class="sheet__foot">
+      <button class="icon-btn" type="button" id="s-prev" aria-label="Previous project">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>
+      </button>
+      <a class="open" id="s-open" target="_blank" rel="noopener"><span id="s-open-label">Open site</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5"/></svg></a>
+      <button class="icon-btn" type="button" id="s-next" aria-label="Next project">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>
+      </button>
+    </div>
+  </dialog>
 </body>
 </html>
