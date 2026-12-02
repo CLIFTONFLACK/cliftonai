@@ -56,14 +56,39 @@ a:focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; border-ra
 }
 .top__inner { display: flex; align-items: center; gap: 24px; min-height: 64px; flex-wrap: wrap; }
 .wordmark { font-family: var(--head); font-weight: 700; font-size: 20px; color: var(--navy); text-decoration: none; letter-spacing: -0.01em; }
-.nav { display: flex; gap: 22px; margin-left: auto; }
-.nav a { text-decoration: none; color: var(--muted); font-weight: 500; font-size: 15px; }
-.nav a:hover { color: var(--navy); }
+.nav { display: flex; align-items: center; gap: 26px; margin-left: auto; }
+.nav > a, .menu summary { text-decoration: none; color: var(--muted); font-weight: 500; font-size: 15px; }
+.nav > a:hover, .menu summary:hover, .menu[open] summary { color: var(--navy); }
+
+/* Portfolio dropdown: <details> works with no script; the inline script only closes it. */
+.menu { position: relative; }
+.menu summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu summary::after {
+  content: ""; width: 7px; height: 7px; margin-top: -3px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg); transition: transform 0.15s;
+}
+.menu[open] summary::after { transform: rotate(-135deg); margin-top: 3px; }
+.menu summary:focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; border-radius: 4px; }
+.menu__list {
+  position: absolute; top: calc(100% + 12px); right: -12px; z-index: 60;
+  list-style: none; margin: 0; padding: 8px; min-width: 220px;
+  background: var(--white); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 14px 32px rgba(10, 29, 59, 0.14);
+}
+.menu__list a {
+  display: block; padding: 10px 12px; border-radius: 8px;
+  text-decoration: none; color: var(--navy); font-weight: 500; font-size: 15px;
+}
+.menu__list a:hover { background: var(--panel); }
+
 @media (max-width: 719px) {
   .top__inner { gap: 4px 12px; padding-top: 10px; padding-bottom: 8px; min-height: 0; }
   .top__cta { margin-left: auto; }
-  .nav { order: 3; width: 100%; margin-left: 0; justify-content: space-between; gap: 8px; }
-  .nav a { font-size: 14px; padding: 6px 0; }
+  .nav { order: 3; width: 100%; margin-left: 0; gap: 28px; }
+  .nav > a, .menu summary { font-size: 15px; padding: 8px 0; }
+  .menu__list { left: 0; right: auto; }
 }
 
 /* Buttons: gold fill, ink text, never white text. */
@@ -83,7 +108,9 @@ a:focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; border-ra
 /* Hero */
 .hero { padding: 72px 0 56px; }
 @media (min-width: 720px) { .hero { padding: 112px 0 88px; } }
-.eyebrow { font-family: var(--head); font-weight: 600; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-deep); margin-bottom: 18px; }
+.eyebrow { font-family: var(--head); font-weight: 600; font-size: 18px; color: var(--gold-deep); margin-bottom: 16px; }
+.nowrap { white-space: nowrap; }
+.hero__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 .hero__title { font-size: clamp(36px, 6.4vw, 68px); font-weight: 700; letter-spacing: -0.025em; max-width: 17ch; }
 .hero__lede { margin-top: 22px; max-width: 60ch; font-size: 19px; color: var(--muted); }
 .facts { display: grid; gap: 18px; margin: 44px 0 0; padding-top: 28px; border-top: 1px solid var(--line); }
@@ -133,7 +160,26 @@ a:focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; border-ra
 .section--panel .tag { background: var(--white); }
 .tag--live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
 
-/* Closing band */
+/* About me */
+.about__inner { display: grid; gap: 40px; }
+@media (min-width: 960px) { .about__inner { grid-template-columns: 1.5fr 1fr; gap: 64px; align-items: start; } }
+.about__text .section__head { margin-bottom: 20px; }
+.about__text > p { max-width: 62ch; }
+.about__text > p + p { margin-top: 16px; }
+.about__quote {
+  margin: 28px 0 0; padding: 4px 0 4px 20px; border-left: 3px solid var(--gold);
+  font-family: var(--head); font-weight: 600; font-size: 22px; line-height: 1.3; color: var(--navy);
+}
+.timeline { list-style: none; margin: 0; padding: 24px; background: var(--panel); border-radius: var(--radius); }
+.timeline li { display: grid; gap: 2px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.timeline li:first-child { padding-top: 0; }
+.timeline li:last-child { border-bottom: 0; padding-bottom: 0; }
+.timeline__when { font-family: var(--head); font-weight: 600; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold-deep); }
+.timeline__what { color: var(--navy); font-weight: 500; }
+
+/* Closing band (Contact me) */
+.close__small { font-size: 15px; }
+.close__small a { color: var(--white); text-underline-offset: 3px; }
 .close { background: var(--navy); color: var(--white); padding: 64px 0; }
 .close__inner { display: grid; gap: 28px; align-items: center; }
 @media (min-width: 860px) { .close__inner { grid-template-columns: 1.4fr 1fr; } }
