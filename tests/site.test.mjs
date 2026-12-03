@@ -850,6 +850,25 @@ spec('phone: no sideways scroll', async (t) => {
   assert.deepEqual(await page.ev(`({ page: document.documentElement.scrollWidth, screen: document.documentElement.clientWidth })`), { page: 390, screen: 390 });
 });
 
+// About shows Clifton's photo in place of the old career timeline. The photo is lazy, so scroll to it
+// and wait for it, then check it really decoded (an empty or broken image has naturalWidth 0).
+for (const [label, size] of [['phone', PHONE], ['desktop', {}]]) {
+  spec(`${label}: About shows the photo, not the career timeline`, async (t) => {
+    const page = await openPage(t, size);
+    await page.goto('/');
+    const s = await page.ev(`(async () => {
+      const img = document.querySelector('#about .photo img');
+      if (!img) return { photo: 'missing' };
+      img.scrollIntoView({ block: 'center' });
+      if (!img.complete || !img.naturalWidth) await new Promise((r) => { img.onload = img.onerror = r; setTimeout(r, 5000); });
+      const about = document.getElementById('about').getBoundingClientRect(), b = img.getBoundingClientRect();
+      return { photo: img.naturalWidth > 0 ? 'decoded' : 'broken', alt: img.alt.length > 10, inAbout: b.left >= about.left - 1 && b.right <= about.right + 1 && b.width > 200,
+        timeline: !!document.querySelector('#about .path, #about [aria-label="Career"]') };
+    })()`);
+    assert.deepEqual(s, { photo: 'decoded', alt: true, inAbout: true, timeline: false });
+  });
+}
+
 spec('phone: the first project starts on the first screen', async (t) => {
   const page = await openPage(t, PHONE);
   await page.goto('/');

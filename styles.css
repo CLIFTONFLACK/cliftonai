@@ -168,13 +168,8 @@ html:not(.js) .filters { display: none; }
 .about__text { display: grid; gap: 14px; min-width: 0; align-content: start; }
 .about p { margin: 0; color: var(--muted); max-width: 36em; }
 .about p strong { color: var(--ink); font-weight: 500; }
-.path { list-style: none; margin: 8px 0 0; padding: 0; display: grid; }
-.path li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
-.path li:last-child { border-bottom: 1px solid var(--line); }
-.path .when { font-family: var(--mono); font-size: 12.5px; color: var(--muted); padding-top: 3px; font-variant-numeric: tabular-nums; }
-.path .what { display: grid; gap: 2px; }
-.path .what b { font-weight: 600; }
-.path .what span { color: var(--muted); font-size: 14.5px; }
+.photo { margin: 8px 0 0; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--line); aspect-ratio: 960 / 1033; }
+.photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
 /* How I work: principles, not a sequence, so no numbers. */
 .ways { list-style: none; margin: 0; padding: 0; display: grid; }
 .ways li { display: grid; gap: 4px; padding: 16px 0; border-top: 1px solid var(--line); }
@@ -277,7 +272,7 @@ dialog.sheet[open] { display: flex; flex-direction: column; animation: up .28s c
   .about > header, .about .ways { grid-column: 1 / -1; }
   .ways { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
   .ways li:last-child { grid-column: 1 / -1; }
-  .path { margin: 0; align-self: end; }
+  .photo { margin: 0; align-self: start; }
   .contact { padding-top: 72px; }
   dialog.sheet { margin: 0 0 0 auto; height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh; width: min(580px, 100%); border-radius: 0; }
   dialog.sheet[open] { animation-name: side; }
