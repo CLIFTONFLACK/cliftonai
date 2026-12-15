@@ -69,11 +69,12 @@
     state.cat = b.dataset.cat;
     applyFilter();
     if (b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'center' });
-    // When the filter bar is stuck to the top, bring the first visible group up under it.
+    // Scrolled down the list: bring the first visible group back up, under the bar on a phone
+    // and level with the filter column on a desktop.
     var bar = document.getElementById('filters');
-    if (getComputedStyle(bar).position === 'sticky' && bar.getBoundingClientRect().top <= 1) {
-      window.scrollTo(0, groupsEl.getBoundingClientRect().top + window.pageYOffset - bar.offsetHeight - 4);
-    }
+    var space = window.matchMedia('(min-width: 960px)').matches ? 24 : bar.offsetHeight + 4;
+    var top = groupsEl.getBoundingClientRect().top;
+    if (top < space) window.scrollTo(0, top + window.pageYOffset - space);
   });
   ['list', 'grid'].forEach(function (v) {
     document.getElementById('v-' + v).addEventListener('click', function () {
@@ -183,12 +184,6 @@
     openedHere = true;
     location.hash = 'p-' + slug; // the hashchange handler opens the panel
   });
-  // The pictures in the hero are a mouse shortcut to the same panels.
-  var strip = $('strip');
-  if (strip) strip.addEventListener('click', function (e) {
-    var slug = e.target.getAttribute('data-open');
-    if (bySlug[slug]) bySlug[slug].link.click();
-  });
   $('s-close').addEventListener('click', closeSheet);
   sheet.addEventListener('cancel', function (e) { e.preventDefault(); closeSheet(); });
   // Close on the backdrop only when the press also started there: a text selection that ends
@@ -244,9 +239,11 @@
     if (window.innerHeight + y >= document.documentElement.scrollHeight - 4) cur = 'contact';
     Array.prototype.forEach.call(navLinks, function (a) { a.setAttribute('aria-current', String(a.dataset.nav === cur)); });
   }
-  window.addEventListener('scroll', function () {
+  function queueScroll() {
     if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
-  }, { passive: true });
+  }
+  window.addEventListener('scroll', queueScroll, { passive: true });
+  window.addEventListener('resize', queueScroll);
   onScroll();
 
   // ---------- light / dark switch (the saved choice is applied early, in the page head) ----------

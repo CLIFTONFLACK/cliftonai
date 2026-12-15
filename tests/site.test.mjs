@@ -349,25 +349,36 @@ spec('every project row has its own colour behind the screenshot', async (t) => 
   assert.deepEqual(s, { rows: 18, different: 18 });
 });
 
-spec('every picture in the hero names a real project, and shows that project', async (t) => {
+spec('the intro and the About text are the approved wording', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  const s = await page.ev(`[...document.querySelectorAll('#strip img')].map((i) => {
-    const li = document.querySelector('li[data-slug="' + i.dataset.open + '"]');
-    return !!li && li.querySelector('img').getAttribute('src') === i.getAttribute('src'); })`);
-  assert.deepEqual(s, Array(9).fill(true));
+  const s = await page.ev(`({ intro: [...document.querySelectorAll('.intro p')].map((p) => p.textContent), about: [...document.querySelectorAll('.about__text p')].map((p) => p.textContent) })`);
+  assert.deepEqual(s, {
+    intro: [
+      'I’m Clifton Flack, an Entrepreneur, Manager and AI Enthusiast.',
+      'Today, I combine my commercial experience with hands-on AI development to bring ideas to life, create new revenue opportunities and make businesses work smarter.'
+    ],
+    about: [
+      'I’ve always been fascinated by how businesses are built, what makes them grow and how technology can change the way they operate. I’ve moved between founding my own companies and taking leadership roles in others.',
+      'I founded CiiTECH and grew its flagship brand, Provacan, into one of the UK’s leading medical cannabis brands. Today I’m Chief Commercial Officer at SLA Pharma Group, working across international business development, commercial strategy and digital innovation.',
+      'AI has changed how people work. I now build prototypes rather than presentations. Developing bespoke systems to test ideas, ship quicker and move faster.',
+      'What motivates me is building something worthwhile, whether it’s my business or yours.',
+      'Based in Israel and the UK, working internationally.'
+    ]
+  });
 });
 
-spec('a click on a hero picture opens that project, and closing it does not move the page', async (t) => {
-  const page = await openPage(t);
-  await page.goto('/');
-  await page.hashChangeAfter(() => page.ev(`document.querySelector('#strip img[data-open=hydrgel]').click()`));
-  const open = await page.ev(`({ open: document.getElementById('sheet').open, name: document.getElementById('s-name').textContent })`);
-  assert.deepEqual(open, { open: true, name: 'HYDRGEL' });
-  await page.hashChangeAfter(() => page.ev(`document.getElementById('s-close').click()`));
-  await page.scrollSettled(`0`);
-  assert.deepEqual(await page.ev(`({ open: document.getElementById('sheet').open, scrolled: Math.round(scrollY) })`), { open: false, scrolled: 0 });
-});
+for (const [label, size] of [['phone', { width: 390, height: 844, mobile: true }], ['desktop', {}]]) {
+  spec(`${label}: choosing a filter far down the list brings the first project of that group into view`, async (t) => {
+    const page = await openPage(t, size);
+    await page.goto('/');
+    await page.scrollSettled(`document.querySelector('[data-slug=empirely]').scrollIntoView()`);
+    await page.scrollSettled(`document.querySelector('.chip[data-cat=ventures]').click()`);
+    const s = await page.ev(`(() => { const b = document.querySelector('[data-slug=hydrgel] .row').getBoundingClientRect(), bar = document.getElementById('filters').getBoundingClientRect();
+      const covered = bar.left < b.right && bar.right > b.left && bar.bottom > b.top; return { top: b.top >= 0, whole: b.bottom <= innerHeight, covered }; })()`);
+    assert.deepEqual(s, { top: true, whole: true, covered: false });
+  });
+}
 
 spec('AI is written in capitals everywhere on the page and in its description', async (t) => {
   const page = await openPage(t);
@@ -440,7 +451,7 @@ spec('without JavaScript, every row links to a web address, a page or something 
   assert.deepEqual(dead, []);
 });
 
-spec('without JavaScript, the title and the projects share one left edge on desktop', async (t) => {
+spec('without JavaScript, the projects start at the left edge on desktop, with no empty filter column', async (t) => {
   const page = await openPage(t);
   await page.setJavaScript(false);
   await page.goto('/');
@@ -722,13 +733,13 @@ spec('choosing All work after a filter shows every group again', async (t) => {
   assert.deepEqual(visible, ['tools', 'ventures', 'sites', 'play']);
 });
 
-spec('the group note shows with and without a filter', async (t) => {
+spec('the group note shows only while a filter is on', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
   const noteWithAll = await page.ev(`getComputedStyle(document.querySelector('.group[data-cat=sites] .group-note')).display`);
   await page.ev(`document.querySelector('.chip[data-cat=sites]').click()`);
   const noteWithFilter = await page.ev(`getComputedStyle(document.querySelector('.group[data-cat=sites] .group-note')).display`);
-  assert.deepEqual({ noteWithAll, noteWithFilter }, { noteWithAll: 'block', noteWithFilter: 'block' });
+  assert.deepEqual({ noteWithAll, noteWithFilter }, { noteWithAll: 'none', noteWithFilter: 'block' });
 });
 
 spec('inside a filter, the first visible project disables Prev', async (t) => {
@@ -954,13 +965,10 @@ for (const [label, size] of [['phone', PHONE], ['desktop', {}]]) {
   });
 }
 
-spec('phone: work is on the first screen: a whole hero picture shows above the fold', async (t) => {
+spec('phone: the first two projects are whole on the first screen, above the tab bar', async (t) => {
   const page = await openPage(t, PHONE);
   await page.goto('/');
-  // The fold is the top of the tab bar on a phone, and the bottom of the window on a desktop.
-  const s = await page.ev(`(() => { const tabs = document.querySelector('.tabs').getBoundingClientRect(); const fold = tabs.height ? tabs.top : innerHeight;
-    return [...document.querySelectorAll('#strip img')].some((i) => { const b = i.getBoundingClientRect(); return i.naturalWidth > 0 && b.left >= 0 && b.right <= innerWidth && b.bottom <= fold; }); })()`);
-  assert.equal(s, true);
+  assert.deepEqual(await page.ev(`(() => { const fold = document.querySelector('.tabs').getBoundingClientRect().top; return [...document.querySelectorAll('.row')].slice(0, 2).map((r) => r.getBoundingClientRect().bottom <= fold); })()`), [true, true]);
 });
 
 // A panel taller than its screen used to squash its rows: the picture covered the title and the address vanished.
@@ -1124,26 +1132,25 @@ spec('phone: the CRM address fits on one line', async (t) => {
 // ---------- desktop ----------
 
 // The intro is a band above the filters: inside the sticky filter column it pushed them off the screen.
-spec('desktop: on a short laptop screen the filters stay on screen through the project list, and leave at About', async (t) => {
+spec('desktop: on a short laptop screen all filters are visible at the top and all through the list, beside the projects', async (t) => {
   const page = await openPage(t, { width: 1366, height: 700 });
   await page.goto('/');
-  const BAR = `(() => { const b = document.getElementById('filters'), r = b.getBoundingClientRect(); return { pinned: Math.round(r.top) === 0, shown: getComputedStyle(b).visibility === 'visible' }; })()`;
+  const BAR = `(() => { const b = document.getElementById('filters'), r = b.getBoundingClientRect(), g = document.getElementById('groups').getBoundingClientRect();
+    return { whole: r.top >= 0 && r.bottom <= innerHeight, beside: r.right < g.left, shown: getComputedStyle(b).visibility === 'visible' && getComputedStyle(b).opacity === '1' }; })()`;
+  assert.deepEqual(await page.ev(BAR), { whole: true, beside: true, shown: true }, 'top of the page');
   for (const id of ['g-tools', 'g-ventures', 'g-sites', 'g-play']) {
     await page.scrollSettled(`window.scrollTo(0, document.getElementById('${id}').getBoundingClientRect().top + scrollY - 80)`);
-    assert.deepEqual(await page.ev(BAR), { pinned: true, shown: true }, id);
+    await page.transitionsDone('#filters');
+    assert.deepEqual(await page.ev(BAR), { whole: true, beside: true, shown: true }, id);
   }
   await page.scrollSettled(`window.scrollTo(0, document.getElementById('about').getBoundingClientRect().top + scrollY + 40)`);
-  await page.transitionsDone('#filters');
-  assert.equal((await page.ev(BAR)).shown, false, 'About');
+  assert.equal(await page.ev(`document.getElementById('filters').getBoundingClientRect().bottom <= 0`), true, 'gone at About');
 });
 
-spec('desktop: work is on the first screen: the top half of a hero picture shows above the fold', async (t) => {
-  const page = await openPage(t);
+spec('desktop: the top half of the first two projects shows on a laptop first screen', async (t) => {
+  const page = await openPage(t, { width: 1366, height: 700 });
   await page.goto('/');
-  // The fold is the top of the tab bar on a phone, and the bottom of the window on a desktop.
-  const s = await page.ev(`(() => { const tabs = document.querySelector('.tabs').getBoundingClientRect(); const fold = tabs.height ? tabs.top : innerHeight;
-    return [...document.querySelectorAll('#strip img')].some((i) => { const b = i.getBoundingClientRect(); return i.naturalWidth > 0 && b.left >= 0 && b.right <= innerWidth && b.top + b.height / 2 <= fold; }); })()`);
-  assert.equal(s, true);
+  assert.deepEqual(await page.ev(`[...document.querySelectorAll('.row__img')].slice(0, 2).map((e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2 <= innerHeight; })`), [true, true]);
 });
 
 for (const width of [320, 360, 390, 600, 768, 959, 960, 1280, 1440, 1920]) {
@@ -1159,20 +1166,53 @@ for (const width of [320, 360, 390, 600, 768, 959, 960, 1280, 1440, 1920]) {
   });
 }
 
+for (const view of ['list', 'grid']) {
+  spec(`desktop: in ${view} view the projects fill the space beside the filters`, async (t) => {
+    const page = await openPage(t);
+    await page.goto('/');
+    await page.ev(`document.getElementById('v-${view}').click()`);
+    const s = await page.ev(`(() => { const r = (e) => e.getBoundingClientRect(), right = r(document.querySelector('.theme')).right; return { gap: Math.round(r(document.getElementById('groups')).left - r(document.getElementById('filters')).right), short: Math.round(right - r(document.querySelector('.list')).right) }; })()`);
+    assert.deepEqual(s, { gap: 56, short: 0 });
+  });
+}
+
+// A sticky column taller than the window never shows its lower end, so in a very short window it scrolls with the page.
+spec('desktop: in a very short window every filter can be scrolled into view', async (t) => {
+  const page = await openPage(t, { width: 1000, height: 260 });
+  await page.goto('/');
+  await page.scrollSettled(`window.scrollTo(0, document.getElementById('v-grid').getBoundingClientRect().bottom + scrollY - innerHeight + 10)`);
+  const s = await page.ev(`(() => { const b = document.getElementById('v-grid').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; })()`);
+  assert.equal(s, true);
+});
+
+spec('making the window narrow at About hides the filter bar without a scroll', async (t) => {
+  const page = await openPage(t, { width: 1200, height: 800 });
+  await page.goto('/');
+  await page.scrollSettled(`document.getElementById('me-h').scrollIntoView()`);
+  await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 700, height: 800, deviceScaleFactor: 1, mobile: false });
+  // Put the state back to "not hidden", as it is on a desktop, then send only a resize.
+  const s = await page.ev(`(async () => { const b = document.getElementById('filters'); await new Promise((r) => setTimeout(r, 300)); b.classList.remove('away');
+    dispatchEvent(new Event('resize')); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return b.classList.contains('away'); })()`);
+  assert.equal(s, true);
+});
+
 spec('desktop: no sideways scroll', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
   assert.equal(await page.ev(`document.documentElement.scrollWidth <= innerWidth`), true);
 });
 
-spec('desktop: Ventures shows two large projects then a row of four; the other groups are two by two', async (t) => {
-  const page = await openPage(t);
-  await page.goto('/');
-  const rows = await page.ev(`Object.fromEntries([...document.querySelectorAll('.group')].map((g) => {
-    const tops = [...g.querySelectorAll('.row')].map((r) => Math.round(r.getBoundingClientRect().top));
-    return [g.dataset.cat, [...new Set(tops)].map((y) => tops.filter((v) => v === y).length)]; }))`);
-  assert.deepEqual(rows, { tools: [2, 2], ventures: [2, 4], sites: [2, 2], play: [2, 2] });
-});
+for (const [label, size] of [['phone', { width: 390, height: 844, mobile: true }], ['desktop', {}]]) {
+  spec(`${label}: every group is an even grid, two projects to a row, all the same width`, async (t) => {
+    const page = await openPage(t, size);
+    await page.goto('/');
+    const s = await page.ev(`(() => { const rows = {}, widths = new Set();
+      for (const g of document.querySelectorAll('.group')) { const b = [...g.querySelectorAll('.row')].map((r) => r.getBoundingClientRect()); b.forEach((x) => widths.add(Math.round(x.width)));
+        const tops = b.map((x) => Math.round(x.top)); rows[g.dataset.cat] = [...new Set(tops)].map((y) => tops.filter((v) => v === y).length); }
+      return { rows, widths: widths.size }; })()`);
+    assert.deepEqual(s, { rows: { tools: [2, 2], ventures: [2, 2, 2], sites: [2, 2], play: [2, 2] }, widths: 1 });
+  });
+}
 
 spec('desktop: the ArrowRight key moves to the next project', async (t) => {
   const page = await openPage(t);
