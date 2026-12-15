@@ -166,10 +166,11 @@ class Page {
   // Runs trigger, then waits until the browser has fired hashchange (or 1 s has passed).
   // Waiting for the event, not for a fixed delay, keeps the check exact.
   async hashChangeAfter(trigger) {
+    // The trailing "undefined" matters here too: see scrollSettled.
     await this.ev(`window.__hashSeen = new Promise((resolve) => {
       addEventListener('hashchange', () => resolve(true), { once: true });
       setTimeout(() => resolve(false), 1000);
-    })`);
+    }); undefined`);
     await trigger();
     return this.ev('window.__hashSeen');
   }
@@ -177,11 +178,14 @@ class Page {
   // Runs the action, then waits for the scroll event and two animation frames (the page's
   // scroll handler runs in one frame and updates the page in the next).
   async scrollSettled(action) {
+    // The trailing "undefined" matters: ev() awaits a returned promise, and awaiting this one here
+    // would wait for its 1 s timeout BEFORE the action runs. The promise would then be already done
+    // when it is awaited below, so this helper would return before the scroll handler had run.
     await this.ev(`window.__scrollSeen = new Promise((resolve) => {
       const done = () => requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
       addEventListener('scroll', done, { once: true });
       setTimeout(resolve, 1000);
-    })`);
+    }); undefined`);
     await this.ev(action);
     await this.ev('window.__scrollSeen');
   }
@@ -313,21 +317,56 @@ spec('the "live now" stat equals the number of projects marked live or playable'
   assert.equal(s.stat, s.marked);
 });
 
-spec('the title, the section headings and the five numbered strengths are in place', async (t) => {
+const THINK = [
+  ['Build first. Decide second.', 'A working prototype can answer more questions than weeks of discussion. Build something, put it in front of people and learn from what happens.'],
+  ['Measure what matters.', 'Hours saved. Costs reduced. Revenue generated. For a commercial project, there should be a measurable reason for it to exist.'],
+  ['Automate the work. Keep the judgement.', 'AI can research, analyse, draft and execute. People remain responsible for the decisions and their consequences.'],
+  ['Give people their time back.', 'I’m particularly interested in eliminating the repetitive work that stops talented people doing what they’re actually good at.'],
+  ['Own what gives you an advantage.', 'Businesses should consider owning the technology that makes them distinctive. AI has made bespoke software a realistic option for many more companies.']
+];
+
+spec('the title, the section headings and the five numbered points about AI are in place, word for word', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
   const s = await page.ev(`({
     title: document.querySelector('h1').textContent,
     headings: [...document.querySelectorAll('h2.big')].map((h) => h.textContent),
-    strengths: [...document.querySelectorAll('.ways b')].map((b) => b.textContent),
+    points: [...document.querySelectorAll('.ways li')].map((li) => [li.querySelector('h3').textContent, li.querySelector('p').textContent]),
     number: getComputedStyle(document.querySelector('.ways li'), '::before').content
   })`);
   assert.deepEqual(s, {
     title: 'Commercial instinct. Founder mentality. AI execution.',
-    headings: ['What I bring.', 'Let’s build something.'],
-    strengths: ['Entrepreneurial thinking', 'Commercial leadership', 'Marketing and growth', 'Hands-on AI development', 'Strategy through to execution'],
+    headings: ['About me', 'How I think about AI', 'Let’s build something.'],
+    points: THINK,
     number: 'counter(way, decimal-leading-zero)'
   });
+});
+
+spec('every project row has its own colour behind the screenshot', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  const s = await page.ev(`(() => { const c = [...document.querySelectorAll('.row__img')].map((e) => getComputedStyle(e).backgroundColor); return { rows: c.length, different: new Set(c).size }; })()`);
+  assert.deepEqual(s, { rows: 18, different: 18 });
+});
+
+spec('every picture in the hero names a real project, and shows that project', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  const s = await page.ev(`[...document.querySelectorAll('#strip img')].map((i) => {
+    const li = document.querySelector('li[data-slug="' + i.dataset.open + '"]');
+    return !!li && li.querySelector('img').getAttribute('src') === i.getAttribute('src'); })`);
+  assert.deepEqual(s, Array(9).fill(true));
+});
+
+spec('a click on a hero picture opens that project, and closing it does not move the page', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  await page.hashChangeAfter(() => page.ev(`document.querySelector('#strip img[data-open=hydrgel]').click()`));
+  const open = await page.ev(`({ open: document.getElementById('sheet').open, name: document.getElementById('s-name').textContent })`);
+  assert.deepEqual(open, { open: true, name: 'HYDRGEL' });
+  await page.hashChangeAfter(() => page.ev(`document.getElementById('s-close').click()`));
+  await page.scrollSettled(`0`);
+  assert.deepEqual(await page.ev(`({ open: document.getElementById('sheet').open, scrolled: Math.round(scrollY) })`), { open: false, scrolled: 0 });
 });
 
 spec('AI is written in capitals everywhere on the page and in its description', async (t) => {
@@ -401,7 +440,7 @@ spec('without JavaScript, every row links to a web address, a page or something 
   assert.deepEqual(dead, []);
 });
 
-spec('without JavaScript, the projects start at the left edge on desktop, with no empty filter column', async (t) => {
+spec('without JavaScript, the title and the projects share one left edge on desktop', async (t) => {
   const page = await openPage(t);
   await page.setJavaScript(false);
   await page.goto('/');
@@ -683,13 +722,13 @@ spec('choosing All work after a filter shows every group again', async (t) => {
   assert.deepEqual(visible, ['tools', 'ventures', 'sites', 'play']);
 });
 
-spec('the group note shows only while a filter is on', async (t) => {
+spec('the group note shows with and without a filter', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
   const noteWithAll = await page.ev(`getComputedStyle(document.querySelector('.group[data-cat=sites] .group-note')).display`);
   await page.ev(`document.querySelector('.chip[data-cat=sites]').click()`);
   const noteWithFilter = await page.ev(`getComputedStyle(document.querySelector('.group[data-cat=sites] .group-note')).display`);
-  assert.deepEqual({ noteWithAll, noteWithFilter }, { noteWithAll: 'none', noteWithFilter: 'block' });
+  assert.deepEqual({ noteWithAll, noteWithFilter }, { noteWithAll: 'block', noteWithFilter: 'block' });
 });
 
 spec('inside a filter, the first visible project disables Prev', async (t) => {
@@ -730,35 +769,34 @@ spec('a deep link to a project the filter hides opens it, and Next walks the ful
 
 // ---------- list / grid view ----------
 
-spec('the grid view is remembered after reload', async (t) => {
+spec('the page opens as a grid, and the list view is remembered after reload', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  await page.ev(`document.getElementById('v-grid').click()`);
-  await page.goto('/');
   assert.equal(await page.ev(`document.querySelectorAll('.list.is-grid').length`), 4);
+  await page.ev(`document.getElementById('v-list').click()`);
+  await page.goto('/');
+  assert.equal(await page.ev(`document.querySelectorAll('.list.is-grid').length`), 0);
 });
 
-spec('a stored view value other than grid shows the list', async (t) => {
+spec('a stored view value that is neither list nor grid shows the grid', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
   await page.ev(`localStorage.setItem('pf-view', 'banana')`);
   await page.goto('/');
   const s = await page.ev(`({
     grids: document.querySelectorAll('.list.is-grid').length,
-    listPressed: document.getElementById('v-list').getAttribute('aria-pressed')
+    gridPressed: document.getElementById('v-grid').getAttribute('aria-pressed')
   })`);
-  assert.deepEqual(s, { grids: 0, listPressed: 'true' });
+  assert.deepEqual(s, { grids: 4, gridPressed: 'true' });
 });
 
 spec('the view buttons show which layout is active', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  await page.ev(`document.getElementById('v-grid').click()`);
-  const s = await page.ev(`({
-    list: document.getElementById('v-list').getAttribute('aria-pressed'),
-    grid: document.getElementById('v-grid').getAttribute('aria-pressed')
-  })`);
-  assert.deepEqual(s, { list: 'false', grid: 'true' });
+  const PRESSED = `({ list: document.getElementById('v-list').getAttribute('aria-pressed'), grid: document.getElementById('v-grid').getAttribute('aria-pressed') })`;
+  assert.deepEqual(await page.ev(PRESSED), { list: 'false', grid: 'true' });
+  await page.ev(`document.getElementById('v-list').click()`);
+  assert.deepEqual(await page.ev(PRESSED), { list: 'true', grid: 'false' });
 });
 
 // ---------- light and dark ----------
@@ -767,14 +805,14 @@ spec('with no saved choice and a dark system setting, the page is dark', async (
   const page = await openPage(t, { scheme: 'dark' });
   await page.goto('/');
   const s = await page.ev(`({ bg: getComputedStyle(document.body).backgroundColor, attr: document.documentElement.hasAttribute('data-theme') })`);
-  assert.deepEqual(s, { bg: 'rgb(14, 17, 16)', attr: false });
+  assert.deepEqual(s, { bg: 'rgb(11, 14, 23)', attr: false });
 });
 
 spec('with no saved choice and a light system setting, the page is light', async (t) => {
   const page = await openPage(t, { scheme: 'light' });
   await page.goto('/');
   const s = await page.ev(`({ bg: getComputedStyle(document.body).backgroundColor, attr: document.documentElement.hasAttribute('data-theme') })`);
-  assert.deepEqual(s, { bg: 'rgb(243, 244, 241)', attr: false });
+  assert.deepEqual(s, { bg: 'rgb(255, 255, 255)', attr: false });
 });
 
 spec('the theme button switches to the other theme and saves the choice', async (t) => {
@@ -782,7 +820,7 @@ spec('the theme button switches to the other theme and saves the choice', async 
   await page.goto('/');
   await page.ev(`document.getElementById('theme').click()`);
   const s = await page.ev(`({ bg: getComputedStyle(document.body).backgroundColor, saved: localStorage.getItem('pf-theme') })`);
-  assert.deepEqual(s, { bg: 'rgb(14, 17, 16)', saved: 'dark' });
+  assert.deepEqual(s, { bg: 'rgb(11, 14, 23)', saved: 'dark' });
 });
 
 spec('a saved theme choice is applied on reload', async (t) => {
@@ -790,7 +828,7 @@ spec('a saved theme choice is applied on reload', async (t) => {
   await page.goto('/');
   await page.ev(`localStorage.setItem('pf-theme', 'dark')`);
   await page.goto('/');
-  assert.equal(await page.ev(`getComputedStyle(document.body).backgroundColor`), 'rgb(14, 17, 16)');
+  assert.equal(await page.ev(`getComputedStyle(document.body).backgroundColor`), 'rgb(11, 14, 23)');
 });
 
 spec('a saved light choice overrides a dark system setting', async (t) => {
@@ -798,7 +836,7 @@ spec('a saved light choice overrides a dark system setting', async (t) => {
   await page.goto('/');
   await page.ev(`localStorage.setItem('pf-theme', 'light')`);
   await page.goto('/');
-  assert.equal(await page.ev(`getComputedStyle(document.body).backgroundColor`), 'rgb(243, 244, 241)');
+  assert.equal(await page.ev(`getComputedStyle(document.body).backgroundColor`), 'rgb(255, 255, 255)');
 });
 
 spec('a saved theme value that is neither dark nor light is ignored', async (t) => {
@@ -807,7 +845,7 @@ spec('a saved theme value that is neither dark nor light is ignored', async (t) 
   await page.ev(`localStorage.setItem('pf-theme', 'blue')`);
   await page.goto('/');
   const s = await page.ev(`({ bg: getComputedStyle(document.body).backgroundColor, attr: document.documentElement.hasAttribute('data-theme') })`);
-  assert.deepEqual(s, { bg: 'rgb(243, 244, 241)', attr: false });
+  assert.deepEqual(s, { bg: 'rgb(255, 255, 255)', attr: false });
 });
 
 // ---------- browser bar colour (theme-color meta tags, in document order: light, dark) ----------
@@ -818,7 +856,7 @@ spec('theme bar: clicking the theme button sets both theme-color tags to the new
   const page = await openPage(t, { scheme: 'light' });
   await page.goto('/');
   await page.ev(`document.getElementById('theme').click()`);
-  assert.deepEqual(await page.ev(THEME_TAGS), ['#0E1110', '#0E1110']);
+  assert.deepEqual(await page.ev(THEME_TAGS), ['#0B0E17', '#0B0E17']);
 });
 
 spec('theme bar: a second click sets both theme-color tags back to the light colour', async (t) => {
@@ -826,7 +864,7 @@ spec('theme bar: a second click sets both theme-color tags back to the light col
   await page.goto('/');
   await page.ev(`document.getElementById('theme').click()`);
   await page.ev(`document.getElementById('theme').click()`);
-  assert.deepEqual(await page.ev(THEME_TAGS), ['#F3F4F1', '#F3F4F1']);
+  assert.deepEqual(await page.ev(THEME_TAGS), ['#FFFFFF', '#FFFFFF']);
 });
 
 spec('theme bar: a saved dark choice sets both theme-color tags on load', async (t) => {
@@ -834,28 +872,28 @@ spec('theme bar: a saved dark choice sets both theme-color tags on load', async 
   await page.goto('/');
   await page.ev(`localStorage.setItem('pf-theme', 'dark')`);
   await page.goto('/');
-  assert.deepEqual(await page.ev(THEME_TAGS), ['#0E1110', '#0E1110']);
+  assert.deepEqual(await page.ev(THEME_TAGS), ['#0B0E17', '#0B0E17']);
 });
 
-// The dark tag starts as #0E1110, so a saved light choice on a dark system changes it.
+// The dark tag starts as #0B0E17, so a saved light choice on a dark system changes it.
 spec('theme bar: a saved light choice on a dark system sets both theme-color tags to light', async (t) => {
   const page = await openPage(t, { scheme: 'dark' });
   await page.goto('/');
   await page.ev(`localStorage.setItem('pf-theme', 'light')`);
   await page.goto('/');
-  assert.deepEqual(await page.ev(THEME_TAGS), ['#F3F4F1', '#F3F4F1']);
+  assert.deepEqual(await page.ev(THEME_TAGS), ['#FFFFFF', '#FFFFFF']);
 });
 
 spec('theme bar: with no saved choice on a light system, the tags keep their original colours', async (t) => {
   const page = await openPage(t, { scheme: 'light' });
   await page.goto('/');
-  assert.deepEqual(await page.ev(THEME_TAGS), ['#F3F4F1', '#0E1110']);
+  assert.deepEqual(await page.ev(THEME_TAGS), ['#FFFFFF', '#0B0E17']);
 });
 
 spec('theme bar: with no saved choice on a dark system, the tags keep their original colours', async (t) => {
   const page = await openPage(t, { scheme: 'dark' });
   await page.goto('/');
-  assert.deepEqual(await page.ev(THEME_TAGS), ['#F3F4F1', '#0E1110']);
+  assert.deepEqual(await page.ev(THEME_TAGS), ['#FFFFFF', '#0B0E17']);
 });
 
 // Private browsing can make localStorage throw on every access. The page must still work.
@@ -877,15 +915,15 @@ spec('with localStorage blocked, the theme button still switches the theme', asy
   await page.goto('/');
   assert.equal(await page.ev(STORAGE_STATE), 'blocked', 'the test must really block storage');
   await page.ev(`document.getElementById('theme').click()`);
-  assert.equal(await page.ev(`getComputedStyle(document.body).backgroundColor`), 'rgb(14, 17, 16)');
+  assert.equal(await page.ev(`getComputedStyle(document.body).backgroundColor`), 'rgb(11, 14, 23)');
 });
 
-spec('with localStorage blocked, the grid view still works', async (t) => {
+spec('with localStorage blocked, the list view still works', async (t) => {
   const page = await openPage(t, { initScript: BLOCK_STORAGE });
   await page.goto('/');
   assert.equal(await page.ev(STORAGE_STATE), 'blocked', 'the test must really block storage');
-  await page.ev(`document.getElementById('v-grid').click()`);
-  assert.equal(await page.ev(`document.querySelectorAll('.list.is-grid').length`), 4);
+  await page.ev(`document.getElementById('v-list').click()`);
+  assert.equal(await page.ev(`document.querySelectorAll('.list.is-grid').length`), 0);
 });
 
 // ---------- phone ----------
@@ -916,10 +954,43 @@ for (const [label, size] of [['phone', PHONE], ['desktop', {}]]) {
   });
 }
 
-spec('phone: the first project starts on the first screen', async (t) => {
+spec('phone: work is on the first screen: a whole hero picture shows above the fold', async (t) => {
   const page = await openPage(t, PHONE);
   await page.goto('/');
-  assert.equal(await page.ev(`document.querySelector('.row').getBoundingClientRect().top < innerHeight`), true);
+  // The fold is the top of the tab bar on a phone, and the bottom of the window on a desktop.
+  const s = await page.ev(`(() => { const tabs = document.querySelector('.tabs').getBoundingClientRect(); const fold = tabs.height ? tabs.top : innerHeight;
+    return [...document.querySelectorAll('#strip img')].some((i) => { const b = i.getBoundingClientRect(); return i.naturalWidth > 0 && b.left >= 0 && b.right <= innerWidth && b.bottom <= fold; }); })()`);
+  assert.equal(s, true);
+});
+
+// A panel taller than its screen used to squash its rows: the picture covered the title and the address vanished.
+for (const [label, width, height] of [['small phone', 320, 568], ['phone', 390, 844], ['phone on its side', 844, 390], ['small phone on its side', 667, 375]]) {
+  spec(`${label}: nothing in the project panel overlaps or is cut short`, async (t) => {
+    const page = await openPage(t, { ...PHONE, width, height });
+    await page.goto('/#p-gutxray'); // this project also has a note, so all five parts are present
+    const s = await page.ev(`(() => {
+      const parts = [...document.querySelectorAll('#s-body > *')].filter((e) => e.offsetParent), b = parts.map((e) => e.getBoundingClientRect()), overlaps = [];
+      for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++)
+        if (b[i].left < b[j].right - 1 && b[j].left < b[i].right - 1 && b[i].top < b[j].bottom - 1 && b[j].top < b[i].bottom - 1) overlaps.push(i + ' and ' + j);
+      const facts = document.querySelector('.facts');
+      return { parts: parts.length, overlaps, factsCut: facts.scrollHeight - facts.clientHeight > 1, sideways: document.getElementById('s-body').scrollWidth > document.getElementById('s-body').clientWidth }; })()`);
+    assert.deepEqual(s, { parts: 5, overlaps: [], factsCut: false, sideways: false });
+  });
+}
+
+for (const width of [320, 360, 390]) {
+  spec(`the contact buttons are Book a call and LinkedIn, and stay inside the margins at ${width} px`, async (t) => {
+    const page = await openPage(t, { ...PHONE, width, height: 700 });
+    await page.goto('/');
+    const s = await page.ev(`[...document.querySelectorAll('.links a')].map((a) => { const b = a.getBoundingClientRect(); return [a.firstChild.data.trim(), b.left >= 15 && b.right <= innerWidth - 15, a.scrollWidth <= a.clientWidth]; })`);
+    assert.deepEqual(s, [['Book a call', true, true], ['LinkedIn', true, true]]);
+  });
+}
+
+spec('Gastro X-Ray credits its anatomy models in the panel', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/#p-gutxray');
+  assert.deepEqual(await page.ev(`({ note: document.getElementById('s-note').textContent, shown: !!document.getElementById('s-note').offsetParent })`), { note: 'Anatomy models: BodyParts3D, CC BY 4.0.', shown: true });
 });
 
 spec('phone: every tap target is at least 40 px in both directions', async (t) => {
@@ -1053,14 +1124,40 @@ spec('phone: the CRM address fits on one line', async (t) => {
 // ---------- desktop ----------
 
 // The intro is a band above the filters: inside the sticky filter column it pushed them off the screen.
-spec('desktop: on a short laptop screen all filters are visible at the top and while scrolling', async (t) => {
+spec('desktop: on a short laptop screen the filters stay on screen through the project list, and leave at About', async (t) => {
   const page = await openPage(t, { width: 1366, height: 700 });
   await page.goto('/');
-  const inView = `(() => { const b = document.getElementById('filters').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; })()`;
-  assert.equal(await page.ev(inView), true, 'at the top of the page');
-  await page.scrollSettled(`document.getElementById('g-sites').scrollIntoView()`);
-  assert.equal(await page.ev(inView), true, 'scrolled to Websites');
+  const BAR = `(() => { const b = document.getElementById('filters'), r = b.getBoundingClientRect(); return { pinned: Math.round(r.top) === 0, shown: getComputedStyle(b).visibility === 'visible' }; })()`;
+  for (const id of ['g-tools', 'g-ventures', 'g-sites', 'g-play']) {
+    await page.scrollSettled(`window.scrollTo(0, document.getElementById('${id}').getBoundingClientRect().top + scrollY - 80)`);
+    assert.deepEqual(await page.ev(BAR), { pinned: true, shown: true }, id);
+  }
+  await page.scrollSettled(`window.scrollTo(0, document.getElementById('about').getBoundingClientRect().top + scrollY + 40)`);
+  await page.transitionsDone('#filters');
+  assert.equal((await page.ev(BAR)).shown, false, 'About');
 });
+
+spec('desktop: work is on the first screen: the top half of a hero picture shows above the fold', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  // The fold is the top of the tab bar on a phone, and the bottom of the window on a desktop.
+  const s = await page.ev(`(() => { const tabs = document.querySelector('.tabs').getBoundingClientRect(); const fold = tabs.height ? tabs.top : innerHeight;
+    return [...document.querySelectorAll('#strip img')].some((i) => { const b = i.getBoundingClientRect(); return i.naturalWidth > 0 && b.left >= 0 && b.right <= innerWidth && b.top + b.height / 2 <= fold; }); })()`);
+  assert.equal(s, true);
+});
+
+for (const width of [320, 360, 390, 600, 768, 959, 960, 1280, 1440, 1920]) {
+  spec(`the title fits on its three lines at ${width} px, with no sideways scroll`, async (t) => {
+    const page = await openPage(t, { width, height: 800 });
+    await page.goto('/');
+    await page.ev(`document.fonts.ready.then(() => 1)`);
+    // Only the text itself: the spans are blocks, so their own boxes are always as wide as the title.
+    const s = await page.ev(`(() => { const h = document.querySelector('h1'), box = h.getBoundingClientRect(), w = document.createTreeWalker(h, 4), rects = [];
+      while (w.nextNode()) if (w.currentNode.data.trim()) { const r = document.createRange(); r.selectNodeContents(w.currentNode); rects.push(...[...r.getClientRects()].filter((b) => b.width > 1)); }
+      return { lines: rects.length, fits: rects.every((b) => b.right <= box.right + 1), page: document.documentElement.scrollWidth, font: document.fonts.check('680 40px Archivo') }; })()`);
+    assert.deepEqual(s, { lines: 3, fits: true, page: width, font: true });
+  });
+}
 
 spec('desktop: no sideways scroll', async (t) => {
   const page = await openPage(t);
@@ -1068,12 +1165,13 @@ spec('desktop: no sideways scroll', async (t) => {
   assert.equal(await page.ev(`document.documentElement.scrollWidth <= innerWidth`), true);
 });
 
-spec('desktop: grid view has 3 columns for Ventures (six projects) and 2 for the four-project groups', async (t) => {
+spec('desktop: Ventures shows two large projects then a row of four; the other groups are two by two', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  await page.ev(`document.getElementById('v-grid').click()`);
-  const columns = await page.ev(`Object.fromEntries([...document.querySelectorAll('.group')].map((g) => [g.dataset.cat, getComputedStyle(g.querySelector('.list')).gridTemplateColumns.split(' ').length]))`);
-  assert.deepEqual(columns, { tools: 2, ventures: 3, sites: 2, play: 2 });
+  const rows = await page.ev(`Object.fromEntries([...document.querySelectorAll('.group')].map((g) => {
+    const tops = [...g.querySelectorAll('.row')].map((r) => Math.round(r.getBoundingClientRect().top));
+    return [g.dataset.cat, [...new Set(tops)].map((y) => tops.filter((v) => v === y).length)]; }))`);
+  assert.deepEqual(rows, { tools: [2, 2], ventures: [2, 4], sites: [2, 2], play: [2, 2] });
 });
 
 spec('desktop: the ArrowRight key moves to the next project', async (t) => {

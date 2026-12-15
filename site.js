@@ -42,7 +42,7 @@
   projects.forEach(function (p) { bySlug[p.slug] = p; });
 
   // ---------- filters and view ----------
-  var state = { cat: 'all', view: store.get('pf-view') === 'grid' ? 'grid' : 'list' };
+  var state = { cat: 'all', view: store.get('pf-view') === 'list' ? 'list' : 'grid' };
 
   function applyFilter() {
     groupsEl.setAttribute('data-filter', state.cat);
@@ -69,7 +69,7 @@
     state.cat = b.dataset.cat;
     applyFilter();
     if (b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'center' });
-    // On a phone the filter bar is stuck to the top: bring the first visible group up under it.
+    // When the filter bar is stuck to the top, bring the first visible group up under it.
     var bar = document.getElementById('filters');
     if (getComputedStyle(bar).position === 'sticky' && bar.getBoundingClientRect().top <= 1) {
       window.scrollTo(0, groupsEl.getBoundingClientRect().top + window.pageYOffset - bar.offsetHeight - 4);
@@ -107,6 +107,7 @@
     var img = $('s-img');
     img.src = p.img;
     img.alt = p.name + ' home page';
+    img.parentNode.style.setProperty('--c', p.li.style.getPropertyValue('--c'));
     $('s-name').textContent = p.name;
     $('s-kind').textContent = p.kind;
     var st = $('s-status');
@@ -182,6 +183,12 @@
     openedHere = true;
     location.hash = 'p-' + slug; // the hashchange handler opens the panel
   });
+  // The pictures in the hero are a mouse shortcut to the same panels.
+  var strip = $('strip');
+  if (strip) strip.addEventListener('click', function (e) {
+    var slug = e.target.getAttribute('data-open');
+    if (bySlug[slug]) bySlug[slug].link.click();
+  });
   $('s-close').addEventListener('click', closeSheet);
   sheet.addEventListener('cancel', function (e) { e.preventDefault(); closeSheet(); });
   // Close on the backdrop only when the press also started there: a text selection that ends
@@ -225,7 +232,7 @@
     var y = window.pageYOffset;
     var barTop = bar.getBoundingClientRect().top;
     bar.classList.toggle('stuck', y > 200 && barTop <= 1);
-    // Phone only (the bar is sticky there): hide the filters once About reaches them.
+    // Hide the filters once About reaches them.
     var about = document.getElementById('about');
     var sticky = getComputedStyle(bar).position === 'sticky';
     bar.classList.toggle('away', sticky && !!about && about.getBoundingClientRect().top < bar.offsetHeight + 8);
@@ -248,7 +255,7 @@
   // The theme-color tags pick a colour from the system setting only. Once the visitor has
   // chosen a theme, write that theme's colour into both, so the browser bar matches the page.
   var themeMetas = document.querySelectorAll('meta[name="theme-color"]');
-  var THEME_BAR = { light: '#F3F4F1', dark: '#0E1110' };
+  var THEME_BAR = { light: '#FFFFFF', dark: '#0B0E17' };
   function syncThemeBar() {
     var c = THEME_BAR[root.getAttribute('data-theme')];
     if (c) Array.prototype.forEach.call(themeMetas, function (m) { m.setAttribute('content', c); });
