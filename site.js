@@ -35,6 +35,10 @@
       cat: group.dataset.cat,
       catName: group.querySelector('h2').textContent,
       img: li.querySelector('img').getAttribute('src'),
+      // Extra pictures are /img/<name>-2.webp, -3.webp and so on. data-shots is how many there are.
+      shots: Math.max(0, Math.min(4, parseInt(li.dataset.shots, 10) || 0)),
+      points: Array.prototype.map.call(li.querySelectorAll('.row__points li'), function (x) { return x.textContent; }),
+      stack: (li.dataset.stack || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean),
       group: group
     };
   });
@@ -99,6 +103,106 @@
       return (u.hostname.replace(/^www[.]/, '') + u.pathname).replace(/[/]$/, '');
     } catch (e) { return url; }
   }
+  // ---------- panel: picture gallery, key points, tags ----------
+  var strip = $('s-strip'), dots = $('s-dots'), galPrev = $('g-prev'), galNext = $('g-next');
+  var slideCount = 1;
+
+  function slideIndex() {
+    var w = strip.clientWidth;
+    return w ? Math.max(0, Math.min(slideCount - 1, Math.round(strip.scrollLeft / w))) : 0;
+  }
+  // The picture the gallery shows, or moves to. A button press steps from this number, not from
+  // the scroll position, so two quick presses move two pictures while the first move still runs.
+  var slideAt = 0, moving = false, settleTimer = null;
+  function usable(el) { return !!el && !el.disabled && !el.hidden && sheet.contains(el); }
+  function markSlide() {
+    var i = slideAt;
+    var f = document.activeElement;
+    Array.prototype.forEach.call(dots.children, function (d, n) { d.setAttribute('aria-current', String(n === i)); });
+    galPrev.disabled = i <= 0;
+    galNext.disabled = i >= slideCount - 1;
+    // A disabled button drops focus to <body>, where the arrow keys stop working: move it on.
+    if ((f === galPrev || f === galNext) && f.disabled) {
+      var other = f === galPrev ? galNext : galPrev;
+      (usable(other) ? other : $('s-close')).focus();
+    }
+  }
+  function onStripScroll() {
+    if (!moving) { slideAt = slideIndex(); markSlide(); }
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(function () { moving = false; slideAt = slideIndex(); markSlide(); }, 150);
+  }
+  function jumpToFirst() {
+    clearTimeout(settleTimer);
+    moving = false;
+    slideAt = 0;
+    // No animation here: the panel must open on the first picture.
+    try { strip.scrollTo({ left: 0, behavior: 'instant' }); } catch (e) { strip.scrollLeft = 0; }
+    strip.scrollLeft = 0;
+    markSlide();
+  }
+  function goSlide(i) {
+    slideAt = Math.max(0, Math.min(slideCount - 1, i));
+    moving = true;
+    markSlide();
+    // Each picture is exactly one strip wide (no gap), so picture i starts at i widths.
+    var to = slideAt * strip.clientWidth;
+    if (strip.scrollTo) strip.scrollTo({ left: to, behavior: 'smooth' });
+    else strip.scrollLeft = to;
+    // If the strip is already there, no scroll event comes: release the lock by timer too.
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(function () { moving = false; slideAt = slideIndex(); markSlide(); }, 700);
+  }
+  function fillGallery(p) {
+    // Focus on a gallery control that is about to go must not fall to <body>.
+    var hadFocus = $('s-gal').contains(document.activeElement);
+    while (strip.children.length > 1) strip.removeChild(strip.lastChild);
+    dots.textContent = '';
+    slideCount = 1 + p.shots;
+    for (var n = 2; n <= slideCount; n++) {
+      var box = document.createElement('div');
+      box.className = 'sheet__img';
+      var pic = document.createElement('img');
+      pic.src = p.img.replace(/[.]webp$/, '-' + n + '.webp');
+      pic.alt = p.name + ', picture ' + n;
+      pic.width = 960; pic.height = 600; pic.loading = 'lazy';
+      box.appendChild(pic);
+      strip.appendChild(box);
+    }
+    var many = slideCount > 1;
+    for (var d = 0; many && d < slideCount; d++) {
+      var dot = document.createElement('button');
+      dot.type = 'button';
+      dot.setAttribute('aria-label', 'Picture ' + (d + 1) + ' of ' + slideCount);
+      dot.dataset.i = d;
+      dots.appendChild(dot);
+    }
+    dots.hidden = galPrev.hidden = galNext.hidden = !many;
+    jumpToFirst();
+    if (hadFocus && !usable(document.activeElement)) (usable(galNext) ? galNext : $('s-close')).focus();
+  }
+  function fillList(ul, wrap, items) {
+    ul.textContent = '';
+    items.forEach(function (t) {
+      var li = document.createElement('li');
+      li.textContent = t;
+      ul.appendChild(li);
+    });
+    wrap.hidden = !items.length;
+  }
+  strip.addEventListener('scroll', onStripScroll, { passive: true });
+  galPrev.addEventListener('click', function () { goSlide(slideAt - 1); });
+  galNext.addEventListener('click', function () { goSlide(slideAt + 1); });
+  dots.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (b) goSlide(Number(b.dataset.i));
+  });
+  // A swipe on a gallery with more than one picture moves the pictures. It must not also
+  // move to the next project, which is what a swipe on the rest of the panel does.
+  ['touchstart', 'touchend'].forEach(function (type) {
+    strip.addEventListener(type, function (e) { if (slideCount > 1) e.stopPropagation(); }, { passive: true });
+  });
+
   function fill(p) {
     current = p;
     var order = visible();
@@ -108,7 +212,10 @@
     var img = $('s-img');
     img.src = p.img;
     img.alt = p.name + ' home page';
-    img.parentNode.style.setProperty('--c', p.li.style.getPropertyValue('--c'));
+    $('s-gal').style.setProperty('--c', p.li.style.getPropertyValue('--c'));
+    fillGallery(p);
+    fillList($('s-points'), $('s-points-wrap'), p.points);
+    fillList($('s-stack'), $('s-stack-wrap'), p.stack);
     $('s-name').textContent = p.name;
     $('s-kind').textContent = p.kind;
     var st = $('s-status');
@@ -146,6 +253,9 @@
     if (!sheet.open) {
       if (typeof sheet.showModal === 'function') sheet.showModal();
       else sheet.setAttribute('open', '');
+      // A closed dialog has no layout, so the reset in fill() did nothing and the browser can
+      // bring back the old scroll position. Reset again now that the strip has a size.
+      jumpToFirst();
     }
     return true;
   }
@@ -245,6 +355,54 @@
   window.addEventListener('scroll', queueScroll, { passive: true });
   window.addEventListener('resize', queueScroll);
   onScroll();
+
+  // ---------- "How I think about AI" animation ----------
+  // The video has no source in the HTML, so nothing loads without this script or when the visitor
+  // asks for less motion: the poster and the text list show then. A phone gets the tall cut.
+  // The video plays only while it is on screen.
+  var net = document.getElementById('net');
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var narrow = window.matchMedia('(max-width: 599px)');
+  var cut = narrow.matches ? '/img/think-tall' : '/img/think';
+  if (net) net.poster = cut + '.webp';
+  if (net && !calm && 'IntersectionObserver' in window) {
+    var loaded = false, onScreen = false;
+    var think = net.closest('.think');
+    var netFile = function () { return cut + (net.canPlayType('video/webm; codecs="vp9"') ? '.webm' : '.mp4'); };
+    var netPlay = function () {
+      var playing = net.play();
+      if (playing && playing.catch) playing.catch(function () { /* autoplay refused: the poster stays */ });
+    };
+    // The text list hides once the video has really started, and it stays hidden after that (a
+    // pause off screen must not move the page). A video that fails leaves the list in view.
+    // If the visitor has already reached the list, it stays: text must not go away mid-read.
+    net.addEventListener('playing', function () {
+      var list = think && think.querySelector('.ways');
+      if (list && list.getBoundingClientRect().top < window.innerHeight) return;
+      if (think) think.classList.add('is-playing');
+    }, { once: true });
+    new IntersectionObserver(function (entries) {
+      // Several entries can arrive together after a fast scroll: the last one is the current state.
+      onScreen = entries[entries.length - 1].isIntersecting;
+      if (onScreen) {
+        if (!loaded) { loaded = true; net.src = netFile(); }
+        netPlay();
+      } else if (loaded) {
+        net.pause();
+      }
+    }, { rootMargin: '200px 0px' }).observe(net);
+    // The frame changes shape at 600 px (a phone turned on its side, a window made narrow).
+    // Change to the cut that fits it, or the rule titles are cropped out of the picture.
+    var onCut = function () {
+      cut = narrow.matches ? '/img/think-tall' : '/img/think';
+      net.poster = cut + '.webp';
+      if (!loaded) return;
+      net.src = netFile();
+      if (onScreen) netPlay();
+    };
+    if (narrow.addEventListener) narrow.addEventListener('change', onCut);
+    else if (narrow.addListener) narrow.addListener(onCut);
+  }
 
   // ---------- light / dark switch (the saved choice is applied early, in the page head) ----------
   var root = document.documentElement;
