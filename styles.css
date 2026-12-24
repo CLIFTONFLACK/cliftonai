@@ -1,6 +1,6 @@
 /* Clifton Flack portfolio, v4 (Dec 2026). Deliberately not the GetBrian identity.
-   Idea: a plain white index, so that the projects carry the colour. One blue, for the title and for actions.
-   Every screenshot sits on its project's own colour (--c on each li, taken from that project's site).
+   Idea: a plain white index, so that the projects carry the colour. One blue, for actions. The title is ink on white, and pale blue in the dark theme.
+   Every screenshot sits on the colour of its category (--c on each .group).
    Phone = filters in a bar that stays at the top, tabs at the bottom. Desktop (960px+) = filters in a column on the left.
    Type: Archivo, wide for titles and normal width for text. */
 /* Archivo is served from this site: a font from another host held back the page load by seconds.
@@ -17,7 +17,7 @@
 }
 :root {
   --bg: #FFFFFF; --surface: #FFFFFF; --ink: #10131F; --muted: #555B6C; --line: #DDE1EA;
-  --accent: #1B37E6; --accent-ink: #FFFFFF; --sky: #DFE7FF;
+  --accent: #1B37E6; --accent-ink: #FFFFFF; --sky: #DFE7FF; --title: #10131F;
   --live: #14804F; --wip: #A86C0A; --wait: #5B6B8C;
   --scrim: rgba(10, 13, 26, .55);
   --font: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -26,13 +26,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0B0E17; --surface: #151A28; --ink: #EEF0F7; --muted: #A2A9BA; --line: #2A3042;
-    --accent: #93A5FF; --accent-ink: #0B0E17; --sky: #141B38;
+    --accent: #93A5FF; --accent-ink: #0B0E17; --sky: #141B38; --title: #93A5FF;
     --live: #4CC48C; --wip: #E0A93E; --wait: #9AAACB; --scrim: rgba(0, 0, 0, .65); color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0B0E17; --surface: #151A28; --ink: #EEF0F7; --muted: #A2A9BA; --line: #2A3042;
-  --accent: #93A5FF; --accent-ink: #0B0E17; --sky: #141B38;
+  --accent: #93A5FF; --accent-ink: #0B0E17; --sky: #141B38; --title: #93A5FF;
   --live: #4CC48C; --wip: #E0A93E; --wait: #9AAACB; --scrim: rgba(0, 0, 0, .65); color-scheme: dark;
 }
 
@@ -71,7 +71,7 @@ html:not(.js) .theme { display: none; }
 
 /* ---------- intro ---------- */
 .intro { padding-block: 24px 20px; display: grid; gap: 18px; }
-.intro h1 { font-size: clamp(26px, 8.3vw, 60px); line-height: 1.02; letter-spacing: -0.035em; font-stretch: 116%; color: var(--accent); white-space: nowrap; }
+.intro h1 { font-size: clamp(26px, 8.3vw, 60px); line-height: 1.02; letter-spacing: -0.035em; font-stretch: 116%; color: var(--title); white-space: nowrap; }
 .intro h1 span { display: block; }
 .intro__text { display: grid; gap: 10px; }
 .intro__text p { font-size: 18px; line-height: 1.45; max-width: 26em; text-wrap: balance; }
@@ -109,6 +109,11 @@ html:not(.js) .filters { display: none; }
 /* ---------- work groups ---------- */
 .groups:focus { outline: none; }
 .group { padding-block: 22px 18px; }
+/* One colour for each category, behind every screenshot in it. site.js gives the same colour to the panel. */
+.group[data-cat="tools"] { --c: #3F5878; }
+.group[data-cat="ventures"] { --c: #2E7D6B; }
+.group[data-cat="sites"] { --c: #B8674A; }
+.group[data-cat="play"] { --c: #75579E; }
 .section-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 14px; }
 .section-h h2 { font-size: 20px; letter-spacing: -0.015em; }
 .section-h > span { color: var(--muted); font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -127,7 +132,7 @@ html:not(.js) .filters { display: none; }
 .status[data-s="live"]::before, .status[data-s="playable"]::before { background: var(--live); }
 .status[data-s="prototype"]::before, .status[data-s="inbuild"]::before { background: var(--wip); }
 
-/* Grid view: two even columns at every width. Each screenshot sits on its project's colour. */
+/* Grid view: two even columns at every width. Each screenshot sits on the colour of its category. */
 .is-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; }
 .is-grid .row { grid-template: "img" auto "name" auto "kind" auto "status" auto / minmax(0, 1fr); row-gap: 2px; }
 .is-grid .row__img { aspect-ratio: 17 / 10; padding: 8% 8% 0; border-radius: 12px; margin-bottom: 8px; }
@@ -171,8 +176,18 @@ html:not(.js) .filters { display: none; }
 .ways h3 { font-size: 19px; letter-spacing: -0.015em; }
 .ways p { grid-column: 2; max-width: 40em; color: var(--muted); }
 /* The animation shows the five rules. It is dark in both themes. A phone gets the tall cut. */
-.net { margin: 0; border-radius: 14px; overflow: hidden; background: #05070F; aspect-ratio: 4 / 5; }
+.net { position: relative; margin: 0; border-radius: 14px; overflow: hidden; background: #05070F; aspect-ratio: 4 / 5; }
 .net video { width: 100%; height: 100%; object-fit: cover; }
+/* A button lies over each node. The next node has a slow ring, to show that it can be pressed. */
+.hub { position: absolute; left: var(--tx); top: var(--ty); width: 56px; height: 56px; margin: -28px 0 0 -28px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.hub::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; border: 2px solid #5CE1FF; opacity: 0; }
+.hub.is-next::after { animation: ping 2s ease-out infinite; }
+.hub:focus-visible { outline-color: #FFFFFF; outline-offset: 0; border-radius: 50%; }
+@media (hover: hover) { .hub:hover::after { animation: none; opacity: 1; background: rgba(92, 225, 255, .18); } }
+@keyframes ping { 0% { transform: scale(.55); opacity: 0; } 25% { opacity: .9; } 100% { transform: scale(1.15); opacity: 0; } }
+/* The hint keeps its place while it is hidden, so that the page does not move when the video starts. */
+.net-hint { visibility: hidden; margin-top: 10px; font-size: 14.5px; color: var(--muted); }
+.think.has-hubs .net-hint { visibility: visible; }
 /* While the animation plays, the list is for screen readers only. site.js adds .is-playing when
    the video has really started. Without JavaScript, with less motion asked for, or when the video
    cannot load or play, the list shows and the picture stays on its poster. */
@@ -181,8 +196,24 @@ html:not(.js) .filters { display: none; }
 /* ---------- before AI ---------- */
 .before__in { padding-block: 40px 24px; display: grid; gap: 20px; }
 .past { list-style: none; margin: 0; padding: 0; }
-.past li { display: grid; gap: 2px; padding-block: 16px; border-top: 1px solid var(--line); }
+.past li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 16px; gap: 2px 16px; align-items: center; padding-block: 16px; border-top: 1px solid var(--line); }
 .past h3 { font-size: 19px; letter-spacing: -0.015em; }
+.past li > p { grid-column: 1; }
+.past__open { font: inherit; letter-spacing: inherit; text-align: left; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+/* The whole row opens the panel, not only the name. */
+.past__open::after { content: ""; position: absolute; inset: 0; }
+.past__open:focus-visible { outline: 0; }
+.past__open:focus-visible::after { outline: 3px solid var(--accent); outline-offset: -1px; border-radius: 6px; }
+.past__chev { grid-column: 2; grid-row: 1 / span 2; width: 16px; height: 16px; color: var(--muted); }
+.past__open:disabled { cursor: default; }
+html:not(.js) .past__chev { display: none; }
+@media (hover: hover) { .js .past li:hover h3 { color: var(--accent); } }
+/* The panel: every role in one place, with the role that was opened in the accent colour. */
+.was { display: grid; gap: 8px; padding-top: 18px; border-top: 1px solid var(--line); scroll-margin-top: 4px; }
+.was h3 { font-size: 21px; letter-spacing: -0.015em; }
+.was.is-here h3 { color: var(--accent); }
+.was .was__role { margin-top: -4px; color: var(--muted); }
+.was .points { margin-top: 4px; }
 .past p { color: var(--muted); }
 
 /* ---------- contact ---------- */
@@ -287,14 +318,15 @@ dialog.sheet[open] { display: flex; flex-direction: column; animation: up .28s c
 }
 /* A phone on its side: the picture goes beside the text, or it would fill the whole panel. */
 @media (min-width: 600px) and (max-width: 959px) and (max-height: 500px) {
-  .sheet__body { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 24px; }
-  .sheet__body > * { grid-column: 2; }
-  .sheet__body > .gal { grid-column: 1; grid-row: 1 / span 3; align-self: start; }
+  #s-body { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 24px; }
+  #s-body > * { grid-column: 2; }
+  #s-body > .gal { grid-column: 1; grid-row: 1 / span 3; align-self: start; }
 }
 /* ---------- tablet and up ---------- */
 @media (min-width: 600px) {
   .links { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 720px; }
   .net { aspect-ratio: 16 / 9; }
+  .hub { left: var(--x); top: var(--y); }
   .is-grid { gap: 32px 24px; }
   .is-grid .row { grid-template: "img img" auto "name status" auto "kind kind" auto / minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; }
   .is-grid .row__img { margin-bottom: 10px; }
@@ -326,7 +358,7 @@ dialog.sheet[open] { display: flex; flex-direction: column; animation: up .28s c
   .photo { align-self: start; }
   .think__in { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 64px; padding-block: 40px; }
   .ways li:first-child { border-top: 0; padding-top: 6px; }
-  .think__in > .net, .think__in > .ways { grid-column: 2; }
+  .think__in > .think__show, .think__in > .ways { grid-column: 2; }
   .before__in { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 64px; padding-block: 40px; }
   .past li:first-child { border-top: 0; padding-top: 6px; }
   .contact { padding-top: 56px; }

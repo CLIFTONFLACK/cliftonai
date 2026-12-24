@@ -212,7 +212,7 @@
     var img = $('s-img');
     img.src = p.img;
     img.alt = p.name + ' home page';
-    $('s-gal').style.setProperty('--c', p.li.style.getPropertyValue('--c'));
+    $('s-gal').style.setProperty('--c', getComputedStyle(p.group).getPropertyValue('--c'));
     fillGallery(p);
     fillList($('s-points'), $('s-points-wrap'), p.points);
     fillList($('s-stack'), $('s-stack-wrap'), p.stack);
@@ -295,15 +295,18 @@
     location.hash = 'p-' + slug; // the hashchange handler opens the panel
   });
   $('s-close').addEventListener('click', closeSheet);
-  sheet.addEventListener('cancel', function (e) { e.preventDefault(); closeSheet(); });
-  // Close on the backdrop only when the press also started there: a text selection that ends
-  // over the backdrop must not close the panel.
-  var pressedOnBackdrop = false;
-  sheet.addEventListener('pointerdown', function (e) { pressedOnBackdrop = e.target === sheet; });
-  sheet.addEventListener('click', function (e) {
-    if (e.target === sheet && pressedOnBackdrop) closeSheet();
-    pressedOnBackdrop = false;
-  });
+  // Escape and a press on the backdrop close a panel. The press must also start on the backdrop:
+  // a text selection that ends there must not close the panel.
+  function closeOnLeave(dialog, close) {
+    var pressedOnBackdrop = false;
+    dialog.addEventListener('cancel', function (e) { e.preventDefault(); close(); });
+    dialog.addEventListener('pointerdown', function (e) { pressedOnBackdrop = e.target === dialog; });
+    dialog.addEventListener('click', function (e) {
+      if (e.target === dialog && pressedOnBackdrop) close();
+      pressedOnBackdrop = false;
+    });
+  }
+  closeOnLeave(sheet, closeSheet);
   $('s-prev').addEventListener('click', function () { step(-1); });
   $('s-next').addEventListener('click', function () { step(1); });
   sheet.addEventListener('keydown', function (e) {
@@ -321,9 +324,61 @@
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
   });
 
+  // ---------- "Before AI" panel: every past role, opened at the one that was pressed ----------
+  // It works like the project panel: its own address (#before-<role>), so Back closes it.
+  var past = $('past');
+  var pastRow = null;
+  function showPast(slug) {
+    var entry = $('was-' + slug);
+    var li = document.querySelector('.past li[data-past="' + slug + '"]');
+    if (!past || !entry || !li) return false;
+    pastRow = li.querySelector('.past__open');
+    Array.prototype.forEach.call(past.querySelectorAll('.was'), function (w) { w.classList.toggle('is-here', w === entry); });
+    if (!past.open) {
+      if (typeof past.showModal === 'function') past.showModal();
+      else past.setAttribute('open', '');
+    }
+    // The first role opens with the title of the panel in view.
+    if (li.previousElementSibling) entry.scrollIntoView({ block: 'start' });
+    else $('past-body').scrollTop = 0;
+    return true;
+  }
+  function hidePast() {
+    if (!past || !past.open) return;
+    if (typeof past.close === 'function') past.close();
+    else past.removeAttribute('open');
+    if (pastRow) pastRow.focus({ preventScroll: true });
+  }
+  function closePast() {
+    var wasHere = openedHere;
+    openedHere = false;
+    hidePast();
+    if (wasHere) history.back();
+    else history.replaceState(null, '', location.pathname + location.search);
+  }
+  if (past) {
+    // The rows are disabled in the HTML, because they do nothing without this script.
+    Array.prototype.forEach.call(document.querySelectorAll('.past__open'), function (b) {
+      b.disabled = false;
+      b.addEventListener('click', function () {
+        openedHere = true;
+        location.hash = 'before-' + b.closest('li').dataset.past; // the hashchange handler opens the panel
+      });
+    });
+    $('past-close').addEventListener('click', closePast);
+    closeOnLeave(past, closePast);
+  }
+
   function route() {
     var m = /^#p-([a-z0-9-]+)$/.exec(location.hash);
-    if (!(m && show(m[1]))) { openedHere = false; hide(); }
+    var b = /^#before-([a-z]+)$/.exec(location.hash);
+    // Close the panel that does not match first: two open panels would lie on top of each other.
+    if (!m) hide();
+    if (!b) hidePast();
+    if ((m && show(m[1])) || (b && showPast(b[1]))) return;
+    openedHere = false;
+    hide();
+    hidePast();
   }
   window.addEventListener('hashchange', route);
   route();
@@ -393,6 +448,36 @@
     }, { rootMargin: '200px 0px' }).observe(net);
     // The frame changes shape at 600 px (a phone turned on its side, a window made narrow).
     // Change to the cut that fits it, or the rule titles are cropped out of the picture.
+    // ---------- the nodes: a press on one moves the video to its rule ----------
+    // Each rule has 4 seconds of the video (SLOT in motion/src/Composition.tsx). A press on the
+    // node that is lit already moves on to the next one.
+    var RULE_SECONDS = 4;
+    var hubs = document.getElementById('hubs');
+    var hubList = hubs ? Array.prototype.slice.call(hubs.querySelectorAll('.hub')) : [];
+    var hubNow = function () { return Math.floor(net.currentTime / RULE_SECONDS) % hubList.length; };
+    var markHub = function () {
+      var now = hubNow();
+      hubList.forEach(function (b, i) {
+        b.setAttribute('aria-current', String(i === now));
+        b.classList.toggle('is-next', i === (now + 1) % hubList.length);
+      });
+    };
+    if (hubList.length) {
+      net.addEventListener('playing', function () {
+        hubs.hidden = false;
+        think.classList.add('has-hubs');
+        markHub();
+      }, { once: true });
+      net.addEventListener('timeupdate', markHub);
+      hubs.addEventListener('click', function (e) {
+        var i = hubList.indexOf(e.target.closest('.hub'));
+        if (i < 0) return;
+        if (i === hubNow()) i = (i + 1) % hubList.length;
+        net.currentTime = i * RULE_SECONDS + 0.2; // a little into the rule, where its title is fading in
+        markHub();
+        netPlay();
+      });
+    }
     var onCut = function () {
       cut = narrow.matches ? '/img/think-tall' : '/img/think';
       net.poster = cut + '.webp';

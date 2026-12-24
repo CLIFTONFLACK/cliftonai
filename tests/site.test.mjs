@@ -3,6 +3,7 @@
 //
 // Usage:  node tests/site.test.mjs [base_url]
 //         base_url defaults to http://127.0.0.1:5174
+// Local server for it:  node tests/serve.mjs   (python -m http.server cannot jump inside a video, so the node tests fail there)
 // Set CHROME_PATH to use another Chrome binary.
 // The process exits non-zero when any test fails.
 //
@@ -317,7 +318,7 @@ const PHONE = { width: 390, height: 844, mobile: true };
 
 // ---------- page content ----------
 
-spec('lists 17 projects, each with a unique slug and a known status', async (t) => {
+spec('lists 19 projects, each with a unique slug and a known status', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
   const s = await page.ev(`({
@@ -325,7 +326,7 @@ spec('lists 17 projects, each with a unique slug and a known status', async (t) 
     slugs: new Set([...document.querySelectorAll('li[data-slug]')].map((li) => li.dataset.slug)).size,
     statuses: [...new Set([...document.querySelectorAll('li[data-slug]')].map((li) => li.dataset.status))].sort()
   })`);
-  assert.deepEqual(s, { rows: 17, slugs: 17, statuses: ['live', 'playable', 'prototype', 'waitlist'] });
+  assert.deepEqual(s, { rows: 19, slugs: 19, statuses: ['live', 'playable', 'prototype', 'waitlist'] });
 });
 
 spec('each group heading count matches the rows in that group', async (t) => {
@@ -334,21 +335,26 @@ spec('each group heading count matches the rows in that group', async (t) => {
   const groups = await page.ev(`[...document.querySelectorAll('.group')].map((g) => [
     g.dataset.cat, Number(g.querySelector('.section-h > span').textContent), g.querySelectorAll('li[data-slug]').length
   ])`);
-  assert.deepEqual(groups, [['tools', 4, 4], ['ventures', 5, 5], ['sites', 4, 4], ['play', 4, 4]]);
+  assert.deepEqual(groups, [['tools', 4, 4], ['ventures', 5, 5], ['sites', 4, 4], ['play', 6, 6]]);
 });
 
-spec('Ventures starts with HYDRGEL, then UNFILTERED', async (t) => {
+spec('each project is in its group, in order: Ventures starts with HYDRGEL, then UNFILTERED', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  const order = await page.ev(`[...document.querySelectorAll('.group[data-cat=ventures] li[data-slug]')].map((li) => li.dataset.slug)`);
-  assert.deepEqual(order, ['hydrgel', 'unfiltered', 'getforged', 'bikeme', 'droiding']);
+  const order = await page.ev(`Object.fromEntries([...document.querySelectorAll('.group')].map((g) => [g.dataset.cat, [...g.querySelectorAll('li[data-slug]')].map((li) => li.dataset.slug)]))`);
+  assert.deepEqual(order, {
+    tools: ['contentflow', 'crm', 'diffdoc', 'dealmaker'],
+    ventures: ['hydrgel', 'unfiltered', 'getforged', 'vance', 'wishkeepers'],
+    sites: ['merlows', 'risinglions', 'blitzspirit', 'droiding'],
+    play: ['chesqwest', 'empirely', 'gutxray', 'resona', 'bikeme', 'faceprint'],
+  });
 });
 
 spec('each filter chip count matches its category', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
   const chips = await page.ev(`[...document.querySelectorAll('.chip')].map((c) => [c.dataset.cat, Number(c.querySelector('i').textContent)])`);
-  assert.deepEqual(chips, [['all', 17], ['tools', 4], ['ventures', 5], ['sites', 4], ['play', 4]]);
+  assert.deepEqual(chips, [['all', 19], ['tools', 4], ['ventures', 5], ['sites', 4], ['play', 6]]);
 });
 
 // "Live now" counts projects a visitor can use today: live sites plus playable experiments.
@@ -387,12 +393,17 @@ spec('the title, the section headings and the five numbered points about AI are 
   });
 });
 
-spec('every project row has its own colour behind the screenshot', async (t) => {
-  const page = await openPage(t);
-  await page.goto('/');
-  const s = await page.ev(`(() => { const c = [...document.querySelectorAll('.row__img')].map((e) => getComputedStyle(e).backgroundColor); return { rows: c.length, different: new Set(c).size }; })()`);
-  assert.deepEqual(s, { rows: 17, different: 17 });
-});
+for (const scheme of ['light', 'dark']) {
+  spec(`${scheme}: each category has one colour behind all its screenshots, and no two categories share it`, async (t) => {
+    const page = await openPage(t, { scheme });
+    await page.goto('/');
+    const s = await page.ev(`(() => {
+      const groups = [...document.querySelectorAll('.group')].map((g) => [...new Set([...g.querySelectorAll('.row__img')].map((e) => getComputedStyle(e).backgroundColor))]);
+      return { coloursInGroup: groups.map((c) => c.length), different: new Set(groups.flat()).size, clear: groups.flat().filter((c) => c === 'rgba(0, 0, 0, 0)').length };
+    })()`);
+    assert.deepEqual(s, { coloursInGroup: [1, 1, 1, 1], different: 4, clear: 0 });
+  });
+}
 
 spec('the intro and the About text are the approved wording', async (t) => {
   const page = await openPage(t);
@@ -438,7 +449,7 @@ spec('every project has a description and a picture', async (t) => {
   await page.goto('/');
   const count = await page.ev(`[...document.querySelectorAll('li[data-slug]')].filter((li) =>
     li.querySelector('.row__desc').textContent.trim() !== '' && li.querySelector('img').getAttribute('src') !== null).length`);
-  assert.equal(count, 17);
+  assert.equal(count, 19);
 });
 
 spec('every local link, stylesheet, script and picture resolves to a file of the right type', async (t) => {
@@ -460,12 +471,12 @@ spec('the local file check reports a missing picture (control)', async () => {
 
 // ---------- without JavaScript ----------
 
-spec('without JavaScript, all 17 projects are still listed', async (t) => {
+spec('without JavaScript, all 19 projects are still listed', async (t) => {
   const page = await openPage(t);
   await page.setJavaScript(false);
   await page.goto('/');
   await page.setJavaScript(true);
-  assert.equal(await page.ev(`document.querySelectorAll('.row').length`), 17);
+  assert.equal(await page.ev(`document.querySelectorAll('.row').length`), 19);
 });
 
 spec('without JavaScript, the filter bar is hidden', async (t) => {
@@ -482,7 +493,7 @@ spec('without JavaScript, every project with a web address links straight to it'
   await page.goto('/');
   await page.setJavaScript(true);
   const count = await page.ev(`[...document.querySelectorAll('a.row')].filter((a) => /^https:/.test(a.getAttribute('href'))).length`);
-  assert.equal(count, 17);
+  assert.equal(count, 19);
 });
 
 spec('without JavaScript, every row links to a web address, a page or something on this page', async (t) => {
@@ -511,7 +522,7 @@ spec('tapping a row opens its panel, adds the address and stays on the page', as
   const page = await openPage(t);
   await page.goto('/');
   await openProject(page, 'crm');
-  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-crm', path: '/', name: 'CRM', count: '2 of 17 · Business tools' });
+  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-crm', path: '/', name: 'CRM', count: '2 of 19 · Business tools' });
 });
 
 spec('the panel shows the status, type, address and description of the project', async (t) => {
@@ -568,7 +579,7 @@ spec('the panel of a project with no address says Coming soon and has no link', 
   assert.deepEqual(s, { ariaDisabled: 'true', href: null, label: 'Coming soon', address: 'Not public yet' });
 });
 
-spec('the first project shows "1 of 17" and disables Prev', async (t) => {
+spec('the first project shows "1 of 19" and disables Prev', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
   await openProject(page, 'contentflow');
@@ -577,19 +588,19 @@ spec('the first project shows "1 of 17" and disables Prev', async (t) => {
     prev: document.getElementById('s-prev').disabled,
     next: document.getElementById('s-next').disabled
   })`);
-  assert.deepEqual(s, { count: '1 of 17 · Business tools', prev: true, next: false });
+  assert.deepEqual(s, { count: '1 of 19 · Business tools', prev: true, next: false });
 });
 
-spec('the last project shows "17 of 17" and disables Next', async (t) => {
+spec('the last project shows "19 of 19" and disables Next', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  await openProject(page, 'resona');
+  await openProject(page, 'faceprint');
   const s = await page.ev(`({
     count: document.getElementById('s-count').textContent,
     prev: document.getElementById('s-prev').disabled,
     next: document.getElementById('s-next').disabled
   })`);
-  assert.deepEqual(s, { count: '17 of 17 · Experiments', prev: false, next: true });
+  assert.deepEqual(s, { count: '19 of 19 · Experiments', prev: false, next: true });
 });
 
 spec('Next crosses from one group into the next and updates the address', async (t) => {
@@ -597,7 +608,7 @@ spec('Next crosses from one group into the next and updates the address', async 
   await page.goto('/');
   await openProject(page, 'dealmaker');
   await page.ev(`document.getElementById('s-next').click()`);
-  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-hydrgel', path: '/', name: 'HYDRGEL', count: '5 of 17 · Ventures' });
+  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-hydrgel', path: '/', name: 'HYDRGEL', count: '5 of 19 · Ventures' });
 });
 
 spec('Prev goes back one project and updates the address', async (t) => {
@@ -605,7 +616,7 @@ spec('Prev goes back one project and updates the address', async (t) => {
   await page.goto('/');
   await openProject(page, 'diffdoc');
   await page.ev(`document.getElementById('s-prev').click()`);
-  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-crm', path: '/', name: 'CRM', count: '2 of 17 · Business tools' });
+  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-crm', path: '/', name: 'CRM', count: '2 of 19 · Business tools' });
 });
 
 spec('browser Back after Next closes the panel and returns to the page address', async (t) => {
@@ -668,7 +679,7 @@ spec('a press inside the panel that is released on the backdrop does not close i
   await openProject(page, 'crm');
   const inside = await page.ev(`(() => { const b = document.getElementById('s-desc').getBoundingClientRect(); return [b.left + 10, b.top + b.height / 2]; })()`);
   await page.mouseClick(inside[0], inside[1], 200, 450);
-  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-crm', path: '/', name: 'CRM', count: '2 of 17 · Business tools' });
+  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-crm', path: '/', name: 'CRM', count: '2 of 19 · Business tools' });
 });
 
 spec('a click inside the panel does not close it', async (t) => {
@@ -676,7 +687,7 @@ spec('a click inside the panel does not close it', async (t) => {
   await page.goto('/');
   await openProject(page, 'crm');
   await page.ev(`document.getElementById('s-desc').click()`);
-  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-crm', path: '/', name: 'CRM', count: '2 of 17 · Business tools' });
+  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-crm', path: '/', name: 'CRM', count: '2 of 19 · Business tools' });
 });
 
 // The row's href is pointed at a local file first, so if the page ever failed to stop the link,
@@ -707,7 +718,7 @@ spec('a Ctrl-click on a row is left to the browser', async (t) => {
 spec('an address that names a project opens it on load', async (t) => {
   const page = await openPage(t);
   await page.goto('/#p-unfiltered');
-  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-unfiltered', path: '/', name: 'UNFILTERED', count: '6 of 17 · Ventures' });
+  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-unfiltered', path: '/', name: 'UNFILTERED', count: '6 of 19 · Ventures' });
 });
 
 spec('an unknown project address opens no panel', async (t) => {
@@ -738,7 +749,7 @@ spec('changing to a second project address switches the panel', async (t) => {
   const page = await openPage(t);
   await page.goto('/#p-crm');
   await page.hashChangeAfter(() => page.ev(`location.hash = 'p-diffdoc'`));
-  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-diffdoc', path: '/', name: 'DiffDoc', count: '3 of 17 · Business tools' });
+  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-diffdoc', path: '/', name: 'DiffDoc', count: '3 of 19 · Business tools' });
 });
 
 spec('browser Back from the second project address shows the first project again', async (t) => {
@@ -746,7 +757,7 @@ spec('browser Back from the second project address shows the first project again
   await page.goto('/#p-crm');
   await page.hashChangeAfter(() => page.ev(`location.hash = 'p-diffdoc'`));
   await page.hashChangeAfter(() => page.ev('history.back()'));
-  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-crm', path: '/', name: 'CRM', count: '2 of 17 · Business tools' });
+  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-crm', path: '/', name: 'CRM', count: '2 of 19 · Business tools' });
 });
 
 // ---------- filters ----------
@@ -804,7 +815,7 @@ spec('inside a filter, the last visible project disables Next', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
   await page.ev(`document.querySelector('.chip[data-cat=sites]').click()`);
-  await openProject(page, 'blitzspirit');
+  await openProject(page, 'droiding');
   const s = await page.ev(`({
     count: document.getElementById('s-count').textContent,
     prev: document.getElementById('s-prev').disabled,
@@ -818,7 +829,7 @@ spec('a deep link to a project the filter hides opens it, and Next walks the ful
   await page.goto('/');
   await page.ev(`document.querySelector('.chip[data-cat=sites]').click()`);
   await page.hashChangeAfter(() => page.ev(`location.hash = 'p-crm'`));
-  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-crm', path: '/', name: 'CRM', count: '2 of 17 · Business tools' });
+  assert.deepEqual(await page.ev(PANEL), { open: true, hash: '#p-crm', path: '/', name: 'CRM', count: '2 of 19 · Business tools' });
   await page.ev(`document.getElementById('s-next').click()`);
   assert.equal(await page.ev(`document.getElementById('s-name').textContent`), 'DiffDoc');
 });
@@ -902,6 +913,21 @@ spec('a saved theme value that is neither dark nor light is ignored', async (t) 
   await page.goto('/');
   const s = await page.ev(`({ bg: getComputedStyle(document.body).backgroundColor, attr: document.documentElement.hasAttribute('data-theme') })`);
   assert.deepEqual(s, { bg: 'rgb(255, 255, 255)', attr: false });
+});
+
+// ---------- heading colour ----------
+
+// The page title takes the theme's title colour (--title in styles.css): navy in light, pale blue in dark.
+spec('the page title is navy in the light theme', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  assert.equal(await page.ev(`getComputedStyle(document.getElementById('hello')).color`), 'rgb(16, 19, 31)');
+});
+
+spec('the page title is pale blue in the dark theme', async (t) => {
+  const page = await openPage(t, { scheme: 'dark' });
+  await page.goto('/');
+  assert.equal(await page.ev(`getComputedStyle(document.getElementById('hello')).color`), 'rgb(147, 165, 255)');
 });
 
 // ---------- browser bar colour (theme-color meta tags, in document order: light, dark) ----------
@@ -1053,7 +1079,9 @@ spec('phone: every tap target is at least 40 px in both directions', async (t) =
   await page.goto('/');
   const small = await page.ev(`[...document.querySelectorAll('a, button')].filter((e) =>
     e.offsetParent && !e.closest('dialog') && !e.classList.contains('skip')).map((e) => {
-      const b = e.getBoundingClientRect();
+      // A "Before AI" name is a small box, but its ::after layer makes the whole row the target.
+      const layer = getComputedStyle(e, '::after');
+      const b = (layer.position === 'absolute' && layer.top === '0px' && layer.bottom === '0px' ? e.offsetParent : e).getBoundingClientRect();
       return [(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30), Math.round(b.width), Math.round(b.height)];
     }).filter(([, w, h]) => w < 40 || h < 40)`);
   assert.deepEqual(small, []);
@@ -1257,7 +1285,7 @@ for (const [label, size] of [['phone', { width: 390, height: 844, mobile: true }
       for (const g of document.querySelectorAll('.group')) { const b = [...g.querySelectorAll('.row')].map((r) => r.getBoundingClientRect()); b.forEach((x) => widths.add(Math.round(x.width)));
         const tops = b.map((x) => Math.round(x.top)); rows[g.dataset.cat] = [...new Set(tops)].map((y) => tops.filter((v) => v === y).length); }
       return { rows, widths: widths.size }; })()`);
-    assert.deepEqual(s, { rows: { tools: [2, 2], ventures: [2, 2, 1], sites: [2, 2], play: [2, 2] }, widths: 1 });
+    assert.deepEqual(s, { rows: { tools: [2, 2], ventures: [2, 2, 1], sites: [2, 2], play: [2, 2, 2] }, widths: 1 });
   });
 }
 
@@ -1266,7 +1294,7 @@ spec('desktop: the ArrowRight key moves to the next project', async (t) => {
   await page.goto('/');
   await openProject(page, 'bikeme');
   await page.key('ArrowRight');
-  assert.equal(await page.ev(`document.getElementById('s-name').textContent`), 'Droiding');
+  assert.equal(await page.ev(`document.getElementById('s-name').textContent`), 'Faceprint');
 });
 
 spec('desktop: the ArrowLeft key moves to the previous project', async (t) => {
@@ -1280,10 +1308,10 @@ spec('desktop: the ArrowLeft key moves to the previous project', async (t) => {
 spec('desktop: the ArrowRight key on the last project stays on it', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  await openProject(page, 'resona');
+  await openProject(page, 'faceprint');
   await page.key('ArrowRight');
   assert.deepEqual(await page.ev(`({ name: document.getElementById('s-name').textContent, count: document.getElementById('s-count').textContent })`),
-    { name: 'Resona', count: '17 of 17 · Experiments' });
+    { name: 'Faceprint', count: '19 of 19 · Experiments' });
 });
 
 spec('desktop: the arrow keys do nothing while the panel is closed', async (t) => {
@@ -1299,7 +1327,7 @@ spec('desktop: Escape returns focus to the last project row shown', async (t) =>
   await openProject(page, 'bikeme');
   await page.key('ArrowRight');
   await page.key('Escape');
-  assert.equal(await page.ev(`document.activeElement.closest('li[data-slug]')?.dataset.slug ?? null`), 'droiding');
+  assert.equal(await page.ev(`document.activeElement.closest('li[data-slug]')?.dataset.slug ?? null`), 'faceprint');
 });
 
 spec('desktop: the Work tab is current at the top of the page', async (t) => {
@@ -1352,14 +1380,14 @@ spec('desktop: the panel count starts at the same left edge as the title', async
 
 // ---------- before AI ----------
 
-spec('Before AI lists four past roles in order, each with a name and a role', async (t) => {
+spec('Before AI lists four past roles, newest first, each with a name and a role', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
   assert.deepEqual(await page.ev(`[...document.querySelectorAll('section.before .past li')].map((li) => [li.querySelector('h3').textContent, li.querySelector('p').textContent])`), [
-    ['McCann Erickson Israel', 'Head of Global Clients'],
-    ['SUBS', 'Co-founder'],
-    ['iCAN and CannaTech', 'Co-founder'],
     ['CiiTECH and Provacan', 'Founder and CEO'],
+    ['iCAN and CannaTech', 'Co-founder'],
+    ['SUBS', 'Co-founder'],
+    ['McCann Erickson Israel', 'Head of Global Clients'],
   ]);
 });
 
@@ -1385,18 +1413,145 @@ spec('Before AI shows no years', async (t) => {
   assert.deepEqual(text.match(/\b(?:19|20)\d{2}\b/g), null);
 });
 
+// The state of the Before AI panel. "here" is the role that was opened.
+const PAST = `({
+  open: document.getElementById('past').open,
+  hash: location.hash,
+  here: [...document.querySelectorAll('#past .was.is-here h3')].map((h) => h.textContent)
+})`;
+
+for (const [label, size] of [['phone', PHONE], ['desktop', {}]]) {
+  spec(`${label}: a press at the far edge of a Before AI row opens the panel at that role`, async (t) => {
+    const page = await openPage(t, size);
+    await page.goto('/');
+    await page.ev(`document.querySelector('[data-past=subs]').scrollIntoView({ block: 'center' })`);
+    // Four pixels inside the bottom right corner: far from the name and from the arrow.
+    const spot = await page.ev(`(() => { const r = document.querySelector('[data-past=subs]').getBoundingClientRect(); return { x: r.right - 4, y: r.bottom - 4 }; })()`);
+    await page.hashChangeAfter(() => page.mouseClick(spot.x, spot.y));
+    assert.deepEqual(await page.ev(PAST), { open: true, hash: '#before-subs', here: ['SUBS'] });
+  });
+}
+
+// The Before AI panel's address and open state. "past" is its own dialog, not the project panel.
+const PAST_ADDRESS = `({
+  open: document.getElementById('past').open,
+  hash: location.hash,
+  path: location.pathname
+})`;
+const PAST_CLOSED = { open: false, hash: '', path: '/' };
+const PAST_ICAN = { open: true, hash: '#before-ican', here: ['iCAN and CannaTech'] };
+const BOTH_OPEN = `({ project: document.getElementById('sheet').open, past: document.getElementById('past').open })`;
+
+spec('a deep link to #before-ican opens the Before AI panel at the iCAN role', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/#before-ican');
+  assert.deepEqual(await page.ev(PAST), PAST_ICAN);
+});
+
+spec('Escape closes the Before AI panel and clears the address', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  await page.hashChangeAfter(() => page.ev(`document.querySelector('[data-past=ican] .past__open').click()`));
+  assert.deepEqual(await page.ev(PAST), PAST_ICAN);
+  await page.hashChangeAfter(() => page.key('Escape'));
+  assert.deepEqual(await page.ev(PAST_ADDRESS), PAST_CLOSED);
+});
+
+spec('the Close button closes the Before AI panel and clears the address', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  await page.hashChangeAfter(() => page.ev(`document.querySelector('[data-past=ican] .past__open').click()`));
+  assert.deepEqual(await page.ev(PAST), PAST_ICAN);
+  await page.hashChangeAfter(() => page.ev(`document.getElementById('past-close').click()`));
+  assert.deepEqual(await page.ev(PAST_ADDRESS), PAST_CLOSED);
+});
+
+spec('a click on the Before AI backdrop closes the panel and clears the address', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  await page.hashChangeAfter(() => page.ev(`document.querySelector('[data-past=ican] .past__open').click()`));
+  // The panel is a drawer on the right of a 1440 px window, so x = 200 is on the dimmed backdrop.
+  assert.equal(await page.ev(`document.elementFromPoint(200, 450) === document.getElementById('past')`), true, 'the press must start on the backdrop');
+  await page.hashChangeAfter(() => page.mouseClick(200, 450));
+  assert.deepEqual(await page.ev(PAST_ADDRESS), PAST_CLOSED);
+});
+
+spec('browser Back closes the Before AI panel and clears the address', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  await page.hashChangeAfter(() => page.ev(`document.querySelector('[data-past=ican] .past__open').click()`));
+  assert.deepEqual(await page.ev(PAST), PAST_ICAN);
+  await page.hashChangeAfter(() => page.ev('history.back()'));
+  assert.deepEqual(await page.ev(PAST_ADDRESS), PAST_CLOSED);
+});
+
+spec('closing the Before AI panel puts focus back on the row that opened it', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  // No focus call before the click: nothing has focus, so only the page's own focus call can put it on the row.
+  await page.hashChangeAfter(() => page.ev(`document.querySelector('[data-past=subs] .past__open').click()`));
+  await page.hashChangeAfter(() => page.ev(`document.getElementById('past-close').click()`));
+  assert.equal(await page.ev(`document.activeElement?.closest('[data-past]')?.dataset.past ?? null`), 'subs');
+});
+
+spec('unknown Before AI addresses (#before-nothing, #before-h) open nothing', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  await page.hashChangeAfter(() => page.ev(`location.hash = 'before-nothing'`));
+  assert.equal(await page.ev(`document.getElementById('past').open`), false);
+  await page.hashChangeAfter(() => page.ev(`location.hash = 'before-h'`));
+  assert.equal(await page.ev(`document.getElementById('past').open`), false);
+});
+
+spec('moving by address from the Before AI panel to a project never leaves both panels open', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/#before-ciitech');
+  assert.deepEqual(await page.ev(BOTH_OPEN), { project: false, past: true });
+  await page.hashChangeAfter(() => page.ev(`location.hash = 'p-crm'`));
+  assert.deepEqual(await page.ev(BOTH_OPEN), { project: true, past: false });
+  await page.hashChangeAfter(() => page.ev(`location.hash = 'before-ciitech'`));
+  assert.deepEqual(await page.ev(BOTH_OPEN), { project: false, past: true });
+});
+
+spec('the Before AI panel lists the four roles with the same names, roles and order as the list', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  const s = await page.ev(`({
+    list: [...document.querySelectorAll('section.before .past li')].map((li) => [li.querySelector('h3').textContent, li.querySelector('p').textContent]),
+    panel: [...document.querySelectorAll('#past .was')].map((w) => [w.querySelector('h3').textContent, w.querySelector('.was__role').textContent])
+  })`);
+  assert.equal(s.list.length, 4, 'the list must hold the four roles, or the comparison proves nothing');
+  assert.deepEqual(s.panel, s.list);
+});
+
+spec('the Before AI panel shows no years', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  const text = await page.ev(`document.getElementById('past').textContent`);
+  assert.ok(text.length > 40, 'the panel must hold its text, or the check cannot fail');
+  assert.deepEqual(text.match(/\b(?:19|20)\d{2}\b/g), null);
+});
+
+spec('without JavaScript, the Before AI row buttons are disabled', async (t) => {
+  const page = await openPage(t);
+  await page.setJavaScript(false);
+  await page.goto('/');
+  await page.setJavaScript(true);
+  assert.deepEqual(await page.ev(`[...document.querySelectorAll('.past__open')].map((b) => b.disabled)`), [true, true, true, true]);
+});
+
 // ---------- DivorceBuddy is gone ----------
 
 spec('no project row is named DivorceBuddy, and no picture or link points at it', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  // The first number is a control: the page must still hold its 17 rows, or the zeros prove nothing.
+  // The first number is a control: the page must still hold its 19 rows, or the zeros prove nothing.
   assert.deepEqual(await page.ev(`[
     document.querySelectorAll('li[data-slug]').length,
     document.querySelectorAll('li[data-slug=divorcebuddy]').length,
     document.querySelectorAll('img[src*=divorcebuddy]').length,
     document.querySelectorAll('a[href*=divorce]').length
-  ]`), [17, 0, 0, 0]);
+  ]`), [19, 0, 0, 0]);
 });
 
 spec('the page text never mentions DivorceBuddy', async (t) => {
@@ -1413,16 +1568,16 @@ spec('the address /#p-divorcebuddy opens no panel', async (t) => {
   assert.deepEqual(await page.ev(ADDRESS), { open: false, hash: '#p-divorcebuddy', path: '/' });
 });
 
-spec('the intro stat shows 17 projects', async (t) => {
+spec('the intro stat shows 19 projects', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  assert.equal(await page.ev(`document.querySelector('.stats li:first-child b').textContent`), '17');
+  assert.equal(await page.ev(`document.querySelector('.stats li:first-child b').textContent`), '19');
 });
 
-spec('the All work chip shows 17', async (t) => {
+spec('the All work chip shows 19', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  assert.equal(await page.ev(`document.querySelector('.chip[data-cat=all] i').textContent`), '17');
+  assert.equal(await page.ev(`document.querySelector('.chip[data-cat=all] i').textContent`), '19');
 });
 
 spec('the Ventures chip shows 5', async (t) => {
@@ -1430,6 +1585,28 @@ spec('the Ventures chip shows 5', async (t) => {
   await page.goto('/');
   assert.equal(await page.ev(`document.querySelector('.chip[data-cat=ventures] i').textContent`), '5');
 });
+
+// ---------- project panel: picture colour ----------
+
+// The picture behind a project's screenshots takes its group's colour (--c, set per group in styles.css).
+// The row thumbnail in the same group shows that colour too, so the two must match. One project per group.
+for (const [cat, slug, rgb] of [
+  ['tools', 'crm', 'rgb(63, 88, 120)'],
+  ['ventures', 'hydrgel', 'rgb(46, 125, 107)'],
+  ['sites', 'merlows', 'rgb(184, 103, 74)'],
+  ['play', 'gutxray', 'rgb(117, 87, 158)'],
+]) {
+  spec(`the picture of a ${cat} project is the colour of its group`, async (t) => {
+    const page = await openPage(t);
+    await page.goto('/');
+    await openProject(page, slug);
+    const s = await page.ev(`({
+      picture: getComputedStyle(document.querySelector('#s-strip .sheet__img')).backgroundColor,
+      group: getComputedStyle(document.querySelector('li[data-slug=${slug}] .row__img')).backgroundColor
+    })`);
+    assert.deepEqual(s, { picture: rgb, group: rgb });
+  });
+}
 
 // ---------- project panel: gallery, points and tags ----------
 
@@ -1558,7 +1735,7 @@ spec('hydrgel: ArrowRight moves to the next project even with a gallery arrow fo
   await openProject(page, 'hydrgel');
   await page.ev(`document.getElementById('g-next').focus()`);
   await page.key('ArrowRight');
-  assert.deepEqual(await page.ev(`({ name: document.getElementById('s-name').textContent, count: document.getElementById('s-count').textContent })`), { name: 'UNFILTERED', count: '6 of 17 · Ventures' });
+  assert.deepEqual(await page.ev(`({ name: document.getElementById('s-name').textContent, count: document.getElementById('s-count').textContent })`), { name: 'UNFILTERED', count: '6 of 19 · Ventures' });
 });
 
 spec('hydrgel: ArrowLeft moves to the previous project', async (t) => {
@@ -1566,7 +1743,7 @@ spec('hydrgel: ArrowLeft moves to the previous project', async (t) => {
   await page.goto('/');
   await openProject(page, 'hydrgel');
   await page.key('ArrowLeft');
-  assert.deepEqual(await page.ev(`({ name: document.getElementById('s-name').textContent, count: document.getElementById('s-count').textContent })`), { name: 'DealMaker', count: '4 of 17 · Business tools' });
+  assert.deepEqual(await page.ev(`({ name: document.getElementById('s-name').textContent, count: document.getElementById('s-count').textContent })`), { name: 'DealMaker', count: '4 of 19 · Business tools' });
 });
 
 // Regression tests for the review of 23 Dec 2026.
@@ -1580,7 +1757,7 @@ spec('hydrgel: Next pressed to the last picture keeps focus in the panel, and Ar
   // Next is disabled now. Focus must be on the other arrow, not on <body>.
   assert.deepEqual(await page.ev(`({ nextOff: document.getElementById('g-next').disabled, focus: document.activeElement.id })`), { nextOff: true, focus: 'g-prev' });
   await page.key('ArrowRight');
-  assert.equal(await page.ev(`document.getElementById('s-count').textContent`), '6 of 17 · Ventures');
+  assert.equal(await page.ev(`document.getElementById('s-count').textContent`), '6 of 19 · Ventures');
 });
 
 spec('hydrgel: with a dot focused, ArrowRight works two times in a row', async (t) => {
@@ -1591,9 +1768,9 @@ spec('hydrgel: with a dot focused, ArrowRight works two times in a row', async (
   await page.key('ArrowRight');
   // The focused dot was removed with the old gallery. Focus must still be inside the panel.
   assert.deepEqual(await page.ev(`({ count: document.getElementById('s-count').textContent, inPanel: document.getElementById('sheet').contains(document.activeElement) && document.activeElement !== document.body })`),
-    { count: '6 of 17 · Ventures', inPanel: true });
+    { count: '6 of 19 · Ventures', inPanel: true });
   await page.key('ArrowRight');
-  assert.equal(await page.ev(`document.getElementById('s-count').textContent`), '7 of 17 · Ventures');
+  assert.equal(await page.ev(`document.getElementById('s-count').textContent`), '7 of 19 · Ventures');
 });
 
 spec('hydrgel: a panel closed on picture 3 opens again on picture 1', async (t) => {
@@ -1634,8 +1811,8 @@ spec('a window made narrow after the video loaded changes to the tall cut and po
 });
 
 // One test per project: its row's points and tags are the ones the panel shows, and both blocks are visible.
-const PANEL_SLUGS = ['contentflow', 'crm', 'diffdoc', 'dealmaker', 'hydrgel', 'unfiltered', 'getforged', 'bikeme', 'droiding',
-  'merlows', 'risinglions', 'vance', 'blitzspirit', 'chesqwest', 'empirely', 'gutxray', 'resona'];
+const PANEL_SLUGS = ['contentflow', 'crm', 'diffdoc', 'dealmaker', 'hydrgel', 'unfiltered', 'getforged', 'vance', 'wishkeepers',
+  'merlows', 'risinglions', 'blitzspirit', 'droiding', 'chesqwest', 'empirely', 'gutxray', 'resona', 'bikeme', 'faceprint'];
 
 spec('every project row has a non-empty data-stack and at least two points', async (t) => {
   const page = await openPage(t);
@@ -1647,7 +1824,7 @@ spec('every project row has a non-empty data-stack and at least two points', asy
       stacked: rows.filter((li) => (li.dataset.stack || '').trim() !== '').length,
       twoPoints: rows.filter((li) => li.querySelectorAll('.row__points li').length >= 2).length
     };
-  })()`), { rows: 17, stacked: 17, twoPoints: 17 });
+  })()`), { rows: 19, stacked: 19, twoPoints: 19 });
 });
 
 for (const slug of PANEL_SLUGS) {
@@ -1833,6 +2010,148 @@ spec('phone: the video frame is 4:5 at 390 px wide', async (t) => {
   assert.ok(Math.abs(ratio - 4 / 5) < 0.02, `the frame is ${ratio} wide for each unit high, not 4:5`);
 });
 
+// ---------- "How I think about AI": the nodes ----------
+
+// Each node is a button over the picture. Each rule is 4 seconds of the video (RULE_SECONDS in site.js).
+// Starts the animation and returns true once it is playing. The muted video may start without a press.
+async function playAnimation(page) {
+  await page.ev(`window.__playing = new Promise((resolve) => {
+    document.getElementById('net').addEventListener('playing', () => resolve(true), { once: true });
+    setTimeout(() => resolve(false), 15000);
+  }); undefined`);
+  await page.ev(`document.getElementById('net').scrollIntoView({ block: 'center' })`);
+  return page.ev('window.__playing');
+}
+
+// The screen position of the centre of node i (0 is the first), for a real mouse press.
+async function nodeCentre(page, i) {
+  return page.ev(`(() => { const r = document.querySelectorAll('#hubs .hub')[${i}].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+}
+
+// Which node is lit (aria-current), which node is next, and where the video is. Read in one expression.
+const NODES = `({
+  lit: [...document.querySelectorAll('#hubs .hub')].map((b) => b.getAttribute('aria-current')),
+  next: [...document.querySelectorAll('#hubs .hub')].map((b) => b.classList.contains('is-next')),
+  time: document.getElementById('net').currentTime,
+  src: document.getElementById('net').currentSrc
+})`;
+
+// Where each node's centre lies, as a whole percentage of the picture's width and height, in node order.
+const NODE_PERCENT = `[...document.querySelectorAll('#hubs .hub')].map((b) => {
+  const n = document.querySelector('figure.net').getBoundingClientRect();
+  const r = b.getBoundingClientRect();
+  return [Math.round((r.left + r.width / 2 - n.left) / n.width * 100), Math.round((r.top + r.height / 2 - n.top) / n.height * 100)];
+})`;
+
+spec('the nodes stay hidden until the video plays, then five show with the hint', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  assert.deepEqual(await page.ev(`({
+    display: getComputedStyle(document.getElementById('hubs')).display,
+    hint: getComputedStyle(document.getElementById('net-hint')).visibility,
+    hasHubs: document.querySelector('.think').classList.contains('has-hubs')
+  })`), { display: 'none', hint: 'hidden', hasHubs: false });
+  assert.equal(await playAnimation(page), true, 'the muted video did not start playing');
+  assert.deepEqual(await page.ev(`({
+    display: getComputedStyle(document.getElementById('hubs')).display,
+    shown: [...document.querySelectorAll('#hubs .hub')].filter((b) => b.getClientRects().length > 0).length,
+    hint: getComputedStyle(document.getElementById('net-hint')).visibility,
+    hasHubs: document.querySelector('.think').classList.contains('has-hubs')
+  })`), { display: 'block', shown: 5, hint: 'visible', hasHubs: true });
+});
+
+spec('a press on node 3 moves the video into rule 3, marks node 3 current and node 4 next', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  assert.equal(await playAnimation(page), true, 'the muted video did not start playing');
+  const spot = await nodeCentre(page, 2);
+  await page.mouseClick(spot.x, spot.y);
+  const s = await page.ev(NODES);
+  // The press lands 0.2 s into rule 3 (8.2 s), so a few tenths of a second of playback still fit under 9 s.
+  assert.ok(s.time >= 8 && s.time < 9, `the video is at ${s.time} s, not at the start of rule 3 (8 to 9 s)`);
+  assert.deepEqual(s.lit, ['false', 'false', 'true', 'false', 'false']);
+  assert.deepEqual(s.next, [false, false, false, true, false]);
+});
+
+spec('a press on the lit node moves on to the next node, and node 5 wraps to node 1', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  assert.equal(await playAnimation(page), true, 'the muted video did not start playing');
+  // Node 1 is lit when the video starts. A press on it moves on to node 2.
+  const first = await nodeCentre(page, 0);
+  await page.mouseClick(first.x, first.y);
+  assert.deepEqual((await page.ev(NODES)).lit, ['false', 'true', 'false', 'false', 'false']);
+  // Node 5 is 16 s into the video. A second press on it wraps to node 1, which is 0 s.
+  const fifth = await nodeCentre(page, 4);
+  await page.mouseClick(fifth.x, fifth.y);
+  assert.deepEqual((await page.ev(NODES)).lit, ['false', 'false', 'false', 'false', 'true']);
+  await page.mouseClick(fifth.x, fifth.y);
+  const s = await page.ev(NODES);
+  assert.deepEqual(s.lit, ['true', 'false', 'false', 'false', 'false']);
+  assert.ok(s.time < 4, `the video is at ${s.time} s, not back in rule 1 (0 to 4 s)`);
+});
+
+spec('phone: a press on node 3 moves the video into rule 3 of the tall cut', async (t) => {
+  const page = await openPage(t, PHONE);
+  await page.goto('/');
+  assert.equal(await playAnimation(page), true, 'the muted video did not start playing');
+  const spot = await nodeCentre(page, 2);
+  await page.mouseClick(spot.x, spot.y);
+  const s = await page.ev(NODES);
+  assert.ok(s.src.endsWith('/img/think-tall.webm'), `the video plays ${s.src}, not the tall cut`);
+  assert.ok(s.time >= 8 && s.time < 9, `the video is at ${s.time} s, not at the start of rule 3 (8 to 9 s)`);
+  assert.deepEqual(s.lit, ['false', 'false', 'true', 'false', 'false']);
+});
+
+spec('reduced motion: the nodes stay hidden, and the hint with them', async (t) => {
+  const page = await openPage(t);
+  await page.cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await page.goto('/');
+  // The picture is scrolled into view, so a script that ignored reduced motion would have started the video by now.
+  await page.scrollSettled(`document.getElementById('net').scrollIntoView({ block: 'center' })`);
+  assert.deepEqual(await page.ev(`({
+    display: getComputedStyle(document.getElementById('hubs')).display,
+    hint: getComputedStyle(document.getElementById('net-hint')).visibility,
+    hasHubs: document.querySelector('.think').classList.contains('has-hubs')
+  })`), { display: 'none', hint: 'hidden', hasHubs: false });
+});
+
+spec('without JavaScript, the nodes stay hidden', async (t) => {
+  const page = await openPage(t);
+  await page.setJavaScript(false);
+  await page.goto('/');
+  await page.setJavaScript(true);
+  assert.deepEqual(await page.ev(`({
+    display: getComputedStyle(document.getElementById('hubs')).display,
+    hasHubs: document.querySelector('.think').classList.contains('has-hubs')
+  })`), { display: 'none', hasHubs: false });
+});
+
+spec('each node button is labelled with its rule number and title from the list', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  const s = await page.ev(`({
+    labels: [...document.querySelectorAll('#hubs .hub')].map((b) => b.getAttribute('aria-label')),
+    titles: [...document.querySelectorAll('.think ol.ways > li h3')].map((h) => h.textContent)
+  })`);
+  assert.equal(s.titles.length, 5, 'the list must hold the five rules, or the comparison proves nothing');
+  assert.deepEqual(s.labels, s.titles.map((title, i) => `${i + 1}. ${title}`));
+});
+
+spec('wide layout: each node centre lies where the layout puts it, as a percentage of the picture', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  assert.equal(await playAnimation(page), true, 'the muted video did not start playing');
+  assert.deepEqual(await page.ev(NODE_PERCENT), [[16, 34], [40, 17], [66, 30], [52, 56], [84, 60]]);
+});
+
+spec('phone layout: each node centre lies where the tall layout puts it, as a percentage of the picture', async (t) => {
+  const page = await openPage(t, PHONE);
+  await page.goto('/');
+  assert.equal(await playAnimation(page), true, 'the muted video did not start playing');
+  assert.deepEqual(await page.ev(NODE_PERCENT), [[22, 13], [72, 20], [34, 35], [78, 46], [30, 58]]);
+});
+
 // ---------- no sideways scroll at a fixed phone width ----------
 
 spec('phone: with a multi-picture panel open and its last picture shown, the page is exactly 390 px wide', async (t) => {
@@ -1882,6 +2201,19 @@ spec('the title is set in Archivo, loaded from this site', async (t) => {
     };
   })()`);
   assert.deepEqual(s, { family: 'Archivo', loaded: true, loadedFaces: 1 });
+});
+
+// ---------- share image ----------
+
+// Link previews (og:image) read the file named in the tag. It must exist and be a JPEG, not a page.
+spec('og:image names a JPEG file that exists', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  const path = await page.ev(`new URL(document.querySelector('meta[property="og:image"]').content).pathname`);
+  assert.deepEqual(await brokenLocalUrls([path]), []);
+  // A JPEG starts with the bytes FF D8 FF.
+  const head = new Uint8Array(await (await fetch(BASE + path)).arrayBuffer()).slice(0, 3);
+  assert.deepEqual([...head], [0xff, 0xd8, 0xff]);
 });
 
 // ---------- load ----------
