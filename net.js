@@ -3,6 +3,8 @@
 // All movement comes from one number, `pos`: 0 is node 1, 1 is node 2, 5 is node 1 again, and so on.
 // A press on a node never sets `pos`. It sets a new `dest` and a higher top speed, so the signal
 // runs through the nodes between and speeds up on the way.
+// It plays by itself while at least half of the picture is on screen, until the visitor presses Pause.
+// With less motion asked for, it starts paused.
 // Without this script, the section is a plain list of the five rules.
 (function () {
   'use strict';
@@ -16,6 +18,7 @@
   var hubs = Array.prototype.slice.call(figure.querySelectorAll('.hub'));
   var ways = Array.prototype.slice.call(think.querySelectorAll('.ways li'));
   var COUNT = hubs.length;
+  var button = document.getElementById('net-play');
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   var narrow = window.matchMedia('(max-width: 599px)');
 
@@ -27,9 +30,15 @@
   var RUN = { top: 5.5, gain: 9 };
 
   // ---------- the signal ----------
-  var pos = 0, dest = 0, speed = 0, wait = READ, gait = WALK, chosen = false;
-  // The signal stays where it is while the mouse is on the text or a node has the keyboard focus.
-  var hold = { mouse: false, focus: false };
+  var playing = !calm.matches;
+  // Before the first play, the signal is on node 5 and about to leave for node 1. So the first thing that a
+  // visitor sees is the signal on its way, and the first text is rule 1.
+  var begun = !playing;
+  var pos = playing ? COUNT - 1 : 0, dest = playing ? COUNT : 0;
+  var speed = 0, wait = READ, gait = WALK;
+  // True until the signal sets off, and again once the network has left the screen. Without it, a small
+  // scroll near the half-way line would send the signal off while its text is being read.
+  var fresh = true;
 
   function moving() { return pos < dest; }
   function onNode() { return ((Math.floor(pos + 0.001) % COUNT) + COUNT) % COUNT; }
@@ -41,25 +50,32 @@
     var from = Math.floor(pos) + 1;
     dest = from + (((i - from) % COUNT) + COUNT) % COUNT;
     gait = RUN;
-    chosen = true;
+    begun = true;
+    fresh = false;
     mark();
   }
   function arrive() {
     pos = dest = dest % COUNT;
     speed = 0;
-    // A node that the visitor pressed stays lit until the next press.
-    wait = chosen ? Infinity : READ;
-    chosen = false;
+    wait = READ;
     gait = WALK;
   }
+  // Off to the next node now, with no reading time first.
+  function setOff() {
+    begun = true;
+    fresh = false;
+    if (!moving()) dest = pos + 1;
+    mark();
+  }
   function step(dt) {
+    if (!begun) return;
     if (moving()) {
       var left = dest - pos;
       // Speed up to the top speed, then slow down in time to stop on the node.
       speed = Math.min(speed + gait.gain * dt, gait.top, Math.sqrt(2 * gait.gain * left) + 0.15);
       pos += speed * dt;
       if (dest - pos < 0.004) arrive();
-    } else if (!calm.matches && !hold.mouse && !hold.focus) {
+    } else if (playing && inView) {
       wait -= dt;
       if (wait <= 0) dest = pos + 1;
     }
@@ -207,7 +223,7 @@
   }
 
   // ---------- running ----------
-  var frame = 0, last = 0, onScreen = false;
+  var frame = 0, last = 0, onScreen = false, inView = false;
   function tick(t) {
     // A long gap (a hidden tab, a slow phone) must not make the signal leap.
     var dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
@@ -217,15 +233,22 @@
     if (wasRest !== !moving() || wasOn !== onNode()) mark();
     clock += dt * (1 + 2.5 * speed);
     draw(dt);
-    frame = requestAnimationFrame(tick);
+    // After Pause, a signal on its way still goes to its node, so there is always a text to read. Then all stops.
+    var done = !playing && !moving() && glow[onNode()] > 0.99;
+    frame = done ? 0 : requestAnimationFrame(tick);
   }
-  // With less motion asked for, there is one still picture for each press and no loop.
+  // With less motion asked for, and until the visitor presses Play, there is one still picture for each press and no loop.
   function run() {
     cancelAnimationFrame(frame);
     frame = 0; last = 0;
     if (!W) return;
-    if (calm.matches) { if (moving()) { arrive(); mark(); } draw(0); }
+    if (calm.matches && !playing) { if (moving()) { arrive(); mark(); } draw(0); }
     else if (onScreen) frame = requestAnimationFrame(tick);
+  }
+  function play(on) {
+    playing = on;
+    figure.classList.toggle('is-paused', !on);
+    button.setAttribute('aria-label', on ? 'Pause the animation' : 'Play the animation');
   }
   function fit() {
     var w = figure.clientWidth, h = figure.clientHeight;
@@ -239,27 +262,35 @@
   }
 
   think.classList.add('is-live');
+  play(playing);
   mark();
   fit();
   new ResizeObserver(fit).observe(figure);
   new IntersectionObserver(function (entries) {
     // Several entries can arrive together after a fast scroll: the last one is the current state.
-    onScreen = entries[entries.length - 1].isIntersecting;
-    // Once the network has left the screen, it is free to move by itself again.
-    if (!onScreen && wait === Infinity) wait = READ;
+    var now = entries[entries.length - 1];
+    onScreen = now.isIntersecting;
+    inView = now.intersectionRatio >= 0.5;
+    if (!onScreen) fresh = true;
+    // Each time the network scrolls into view, the signal sets off at once.
+    if (inView && fresh && playing) setOff();
     run();
-  }).observe(figure);
-  if (calm.addEventListener) calm.addEventListener('change', run);
-  var text = think.querySelector('.ways');
-  text.addEventListener('pointerenter', function (e) { hold.mouse = e.pointerType === 'mouse'; });
-  text.addEventListener('pointerleave', function () { hold.mouse = false; });
-  // Keyboard focus only: a mouse press leaves the focus on its node for a long time.
-  figure.addEventListener('focusin', function (e) { hold.focus = e.target.matches(':focus-visible'); });
-  figure.addEventListener('focusout', function () { hold.focus = false; });
+  }, { threshold: [0, 0.5] }).observe(figure);
+  if (calm.addEventListener) calm.addEventListener('change', function () {
+    // Less motion means Pause. The other way round, the visitor decides with the button.
+    if (calm.matches) play(false);
+    run();
+  });
+  button.addEventListener('click', function () {
+    play(!playing);
+    begun = true; // a press on Pause before the first play still brings the signal to node 1 and its text
+    if (playing) setOff();
+    run();
+  });
   figure.addEventListener('click', function (e) {
     var i = hubs.indexOf(e.target.closest('.hub'));
     if (i < 0) return;
     goTo(i);
-    if (calm.matches) run();
+    if (!frame) run();
   });
 })();

@@ -181,12 +181,20 @@ html:not(.js) .filters { display: none; }
 .is-live .think__show { border-radius: 14px; overflow: hidden; background: #05070F; color: #FFFFFF; }
 .is-live .net { display: block; position: relative; margin: 0; aspect-ratio: 1; background: radial-gradient(ellipse at 55% 45%, rgba(40, 62, 150, .42), rgba(5, 7, 15, 0) 66%); }
 .net canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Play and pause: one button in the top right corner, away from the nodes in both layouts. */
+.net-play { position: absolute; z-index: 1; top: 10px; right: 10px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, .28); border-radius: 50%; background: rgba(5, 7, 15, .72); color: #FFFFFF; cursor: pointer; }
+.net-play svg { width: 20px; height: 20px; }
+.net-play:focus-visible { outline-color: #FFFFFF; border-radius: 50%; }
+@media (hover: hover) { .net-play:hover { border-color: #5CE1FF; color: #5CE1FF; } }
+.net-play__play, .is-paused .net-play__pause { display: none; }
+.is-paused .net-play__play { display: inline; }
 /* A button lies over each node. The next node has a slow ring, to show that it can be pressed. */
 .hub { position: absolute; left: var(--tx); top: var(--ty); width: 56px; height: 56px; margin: -28px 0 0 -28px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
 .hub::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; border: 2px solid #5CE1FF; opacity: 0; }
 .hub.is-next::after { animation: ping 2s ease-out infinite; }
+.is-paused .hub.is-next::after { animation: none; opacity: .6; }
 .hub:focus-visible { outline-color: #FFFFFF; outline-offset: 0; border-radius: 50%; }
-@media (hover: hover) { .hub:hover::after { animation: none; opacity: 1; background: rgba(92, 225, 255, .18); } }
+@media (hover: hover) { .hub.hub:hover::after { animation: none; opacity: 1; background: rgba(92, 225, 255, .18); } }
 @keyframes ping { 0% { transform: scale(.55); opacity: 0; } 25% { opacity: .9; } 100% { transform: scale(1.15); opacity: 0; } }
 /* All five rules share one place, so the panel keeps the height of the longest one and nothing below it moves.
    They are clear, not hidden, so a screen reader can still read the full list. */

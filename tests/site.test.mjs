@@ -1946,9 +1946,14 @@ spec('the five rules are in the page as a list of five items, whatever the netwo
   assert.deepEqual(await page.ev(`({ tag: document.querySelector('.think ol.ways').tagName, items: document.querySelectorAll('.think ol.ways > li').length })`), { tag: 'OL', items: 5 });
 });
 
-// Puts the network on screen. The loop that moves the signal runs only while the network is on screen.
-async function showNet(page) {
+// Puts the network on screen, without a wait for the signal.
+async function scrollToNet(page) {
   await page.scrollSettled(`document.getElementById('net').scrollIntoView({ block: 'center' })`);
+}
+// Puts the network on screen and waits until the signal has stopped on node 1, where the first play begins.
+async function showNet(page) {
+  await scrollToNet(page);
+  assert.equal(await waitUntilLit(page, 0, 6000), true, 'the signal did not stop on node 1 after the network came on screen');
 }
 
 // The screen position of the centre of node i (0 is the first), for a real mouse press.
@@ -2072,8 +2077,8 @@ spec('at rest, exactly one rule text is visible, and it is the rule of the node 
 spec('a press on node 5 from node 1 passes through nodes 2, 3 and 4, and stops on node 5', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  await page.ev(WATCH_NET);
   await showNet(page);
+  await page.ev(WATCH_NET);
   assert.equal(await pressNode(page, 4), true, 'the signal did not stop on node 5');
   assert.deepEqual((await page.ev(RUN)).reached, [1, 2, 3, 4]);
 });
@@ -2081,8 +2086,8 @@ spec('a press on node 5 from node 1 passes through nodes 2, 3 and 4, and stops o
 spec('no rule text is lit while the signal is on its way from node 1 to node 5', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  await page.ev(WATCH_NET);
   await showNet(page);
+  await page.ev(WATCH_NET);
   assert.equal(await pressNode(page, 4), true, 'the signal did not stop on node 5');
   assert.equal((await page.ev(RUN)).litEarly, 0);
 });
@@ -2109,8 +2114,8 @@ spec('a press on node 5 from node 1 gets to node 5 within 2.5 s, and speeds up o
 spec('a press on the lit node moves on to the next node, not round the whole network', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  await page.ev(WATCH_NET);
   await showNet(page);
+  await page.ev(WATCH_NET);
   const first = await nodeCentre(page, 0);
   await page.mouseClick(first.x, first.y);
   assert.equal(await waitForNet(page, STOPPED_AFTER_PRESS), true, 'the signal did not stop');
@@ -2120,8 +2125,8 @@ spec('a press on the lit node moves on to the next node, not round the whole net
 spec('a press on node 5 while it is lit moves on to node 1', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  await page.ev(WATCH_NET);
   await showNet(page);
+  await page.ev(WATCH_NET);
   assert.equal(await pressNode(page, 4), true, 'the signal did not stop on node 5');
   const fifth = await nodeCentre(page, 4);
   await page.mouseClick(fifth.x, fifth.y);
@@ -2132,8 +2137,8 @@ spec('a press on node 5 while it is lit moves on to node 1', async (t) => {
 spec('two presses on the lit node before the first frame still move on to the next node', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  await page.ev(WATCH_NET);
   await showNet(page);
+  await page.ev(WATCH_NET);
   // Both presses are in one task, so no frame can run between them.
   await page.ev(`(() => { const lit = document.querySelector('.hub[aria-current="true"]'); lit.click(); lit.click(); })()`);
   assert.equal(await waitForNet(page, `document.querySelectorAll('.ways li')[1].classList.contains('is-lit')`, 4000), true, 'the text of node 2 did not show within 4 s');
@@ -2143,8 +2148,8 @@ spec('two presses on the lit node before the first frame still move on to the ne
 spec('a press on an earlier node goes forward through the nodes after it, to that node', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  await page.ev(WATCH_NET);
   await showNet(page);
+  await page.ev(WATCH_NET);
   assert.equal(await pressNode(page, 2), true, 'the signal did not stop on node 3');
   assert.equal(await pressNode(page, 1), true, 'the signal did not stop on node 2');
   assert.deepEqual((await page.ev(RUN)).reached, [3, 4, 0, 1]);
@@ -2153,8 +2158,8 @@ spec('a press on an earlier node goes forward through the nodes after it, to tha
 spec('a new press during a run changes the destination and skips no node', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  await page.ev(WATCH_NET);
   await showNet(page);
+  await page.ev(WATCH_NET);
   const fifth = await nodeCentre(page, 4);
   await page.mouseClick(fifth.x, fifth.y);
   assert.equal(await waitForNet(page, `document.querySelectorAll('#hubs .hub')[2].getAttribute('aria-current') === 'true'`), true, 'the signal did not reach node 3');
@@ -2169,8 +2174,8 @@ spec('a new press during a run changes the destination and skips no node', async
 spec('left alone, the signal moves on by itself after the reading time, more slowly than after a press', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
-  await page.ev(WATCH_NET);
   await showNet(page);
+  await page.ev(WATCH_NET);
   assert.equal(await waitUntilLit(page, 1, 10000), true, 'the signal did not move on by itself within 10 s');
   assert.equal(await pressNode(page, 2), true, 'the signal did not stop on node 3');
   const s = await page.ev(`(() => {
@@ -2182,7 +2187,8 @@ spec('left alone, the signal moves on by itself after the reading time, more slo
       press: log.find((e) => e[0] === 2)[2] - window.__pressAt
     };
   })()`);
-  assert.ok(s.waited >= 6500, `the signal left node 1 after ${s.waited} ms, before the 7 s reading time`);
+  // The log starts up to 0.5 s after the signal stopped, once the text has faded in.
+  assert.ok(s.waited >= 6000, `the signal left node 1 after ${s.waited} ms, before the 7 s reading time`);
   assert.ok(s.auto > s.press, `the walk from node 1 to node 2 took ${s.auto} ms, not more than the press run of ${s.press} ms`);
 });
 
@@ -2191,45 +2197,235 @@ spec('left alone, the signal moves on by itself after the reading time, more slo
 const FAST_CLOCK = `{ const real = window.requestAnimationFrame.bind(window); let t = 0; window.requestAnimationFrame = (f) => real(() => f(t += 50)); }`;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-spec('a node that was pressed stays lit until the network has been off screen', async (t) => {
-  const page = await openPage(t, { initScript: FAST_CLOCK });
+// ---------- autoplay, and the play/pause button ----------
+
+const PLAY_BUTTON = `(() => {
+  const b = document.getElementById('net-play');
+  const shown = [...b.querySelectorAll('path')].filter((x) => getComputedStyle(x).display !== 'none').map((x) => x.getAttribute('class'));
+  return { label: b.getAttribute('aria-label'), icon: shown.join() };
+})()`;
+const SHOWS_PAUSE = { label: 'Pause the animation', icon: 'net-play__pause' };
+const SHOWS_PLAY = { label: 'Play the animation', icon: 'net-play__play' };
+const LIT_COUNT = `document.querySelectorAll('.ways li.is-lit').length`;
+
+// A real press on the play/pause button.
+async function pressPlay(page) {
+  const spot = await page.ev(`(() => { const r = document.getElementById('net-play').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  await page.mouseClick(spot.x, spot.y);
+}
+
+for (const [label, size] of [['phone', PHONE], ['desktop', {}]]) {
+  spec(`${label}: the signal waits off screen, and sets off by itself as soon as the network scrolls into view`, async (t) => {
+    const page = await openPage(t, size);
+    await page.goto('/');
+    await page.ev(WATCH_NET);
+    await pause(1500);
+    // Control: the network must be out of view, or the wait proves nothing.
+    assert.equal(await page.ev(`document.getElementById('net').getBoundingClientRect().top > innerHeight`), true);
+    assert.equal(await page.ev(LIT_COUNT), 0, 'a text was lit before the network came into view');
+    assert.deepEqual(await page.ev(WALK), [4], 'the signal moved before the network came into view');
+    await scrollToNet(page);
+    // Far under the reading time of 7 s: a signal that waits first does not pass.
+    assert.equal(await waitForNet(page, `document.querySelectorAll('.ways li')[0].classList.contains('is-lit')`, 3500), true, 'the signal did not reach node 1 within 3.5 s of the scroll');
+    assert.deepEqual(await page.ev(WALK), [4, 0]);
+    assert.deepEqual(await page.ev(PLAY_BUTTON), SHOWS_PAUSE);
+  });
+}
+
+spec('with less than half of the network in view, the signal does not set off', async (t) => {
+  const page = await openPage(t);
   await page.goto('/');
-  await page.ev(WATCH_NET);
-  await showNet(page);
-  assert.equal(await pressNode(page, 2), true, 'the signal did not stop on node 3');
-  await pause(5500);
-  assert.deepEqual(await page.ev(WALK), [0, 1, 2]);
-  await page.scrollSettled('window.scrollTo(0, 0)');
-  await pause(300);
-  await showNet(page);
-  assert.equal(await waitForNet(page, `document.querySelectorAll('.ways li')[3].classList.contains('is-lit')`, 8000), true, 'the signal did not move on by itself again');
+  await page.scrollSettled(`window.scrollTo(0, scrollY + document.getElementById('net').getBoundingClientRect().top - innerHeight + document.getElementById('net').offsetHeight * 0.4)`);
+  await pause(2500);
+  assert.equal(await page.ev(LIT_COUNT), 0);
+  await page.scrollSettled(`window.scrollBy(0, document.getElementById('net').offsetHeight * 0.2)`);
+  assert.equal(await waitForNet(page, `document.querySelectorAll('.ways li')[0].classList.contains('is-lit')`, 3500), true, 'the signal did not set off with 60% in view');
 });
 
-spec('the signal waits while the mouse is on the text, and moves on after the mouse leaves', async (t) => {
+spec('the signal sets off again each time the network scrolls back into view', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  await showNet(page);
+  await page.scrollSettled('window.scrollTo(0, 0)');
+  await pause(300);
+  await scrollToNet(page);
+  assert.equal(await waitForNet(page, `document.querySelectorAll('.ways li')[1].classList.contains('is-lit')`, 3500), true, 'the signal did not set off to node 2 within 3.5 s');
+});
+
+// Scrolls so that this share of the network's height is above the top of the window.
+const scrollPast = (page, share) => page.scrollSettled(`window.scrollTo(0, scrollY + document.getElementById('net').getBoundingClientRect().top + document.getElementById('net').offsetHeight * ${share})`);
+
+spec('a small scroll past the half-way line and back keeps the text that is being read', async (t) => {
+  const page = await openPage(t, PHONE);
+  await page.goto('/');
+  await showNet(page);
+  await page.ev(WATCH_NET);
+  await scrollPast(page, 0.6);
+  await pause(300);
+  await scrollPast(page, 0.3);
+  await pause(700);
+  assert.deepEqual(await page.ev(WALK), [0]);
+  assert.equal(await page.ev(`document.querySelectorAll('.ways li')[0].classList.contains('is-lit')`), true, 'the text of node 1 went away');
+});
+
+spec('a node pressed with less than half of the network in view stays lit when the rest scrolls in', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  await page.scrollSettled(`window.scrollTo(0, scrollY + document.getElementById('net').getBoundingClientRect().top - innerHeight + document.getElementById('net').offsetHeight * 0.4)`);
+  assert.equal(await pressNode(page, 1), true, 'the signal did not stop on node 2');
+  await scrollToNet(page);
+  await pause(700);
+  assert.equal(await page.ev(`document.querySelectorAll('.ways li')[1].classList.contains('is-lit')`), true, 'the signal left node 2');
+});
+
+spec('a change of the reduced motion setting: on pauses the play, off leaves it paused, and Play still works', async (t) => {
+  const page = await openPage(t);
+  const motion = (value) => page.cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
+  await page.goto('/');
+  await motion('reduce');
+  await scrollToNet(page);
+  assert.deepEqual(await page.ev(PLAY_BUTTON), SHOWS_PLAY);
+  await motion('no-preference');
+  await pause(300);
+  assert.deepEqual(await page.ev(PLAY_BUTTON), SHOWS_PLAY);
+  assert.equal(await page.ev(`document.querySelectorAll('.ways li')[0].classList.contains('is-lit')`), true, 'the text of node 1 is not shown');
+  await pressPlay(page);
+  assert.equal(await waitForNet(page, `document.querySelectorAll('.ways li')[1].classList.contains('is-lit')`, 4000), true, 'Play did not start the signal');
+});
+
+spec('after a press on a node, the signal plays on by itself', async (t) => {
   const page = await openPage(t, { initScript: FAST_CLOCK });
   await page.goto('/');
-  await page.ev(WATCH_NET);
+  await showNet(page);
+  assert.equal(await pressNode(page, 2), true, 'the signal did not stop on node 3');
+  assert.equal(await waitForNet(page, `document.querySelectorAll('.ways li')[3].classList.contains('is-lit')`, 8000), true, 'the signal did not move on from node 3');
+});
+
+spec('a mouse that rests on the text does not stop the play', async (t) => {
+  const page = await openPage(t, { initScript: FAST_CLOCK });
+  await page.goto('/');
   await showNet(page);
   const text = await page.ev(`(() => { const r = document.querySelector('.ways').getBoundingClientRect(); return { x: r.left + 80, y: r.top + r.height / 2 }; })()`);
   await page.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...text });
-  await pause(5000);
-  assert.deepEqual(await page.ev(WALK), [0]);
-  await page.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
-  assert.equal(await waitForNet(page, `document.querySelectorAll('.ways li')[1].classList.contains('is-lit')`, 8000), true, 'the signal did not move on after the mouse left');
+  assert.equal(await waitForNet(page, `document.querySelectorAll('.ways li')[1].classList.contains('is-lit')`, 8000), true, 'the signal did not move on from node 1');
 });
 
-spec('the signal waits while a node has the keyboard focus', async (t) => {
+spec('Pause on a lit node keeps its text and stops all movement; Play sets off at once', async (t) => {
   const page = await openPage(t, { initScript: FAST_CLOCK });
   await page.goto('/');
-  await page.ev(WATCH_NET);
   await showNet(page);
-  await page.ev(`document.querySelectorAll('.hub')[0].focus({ preventScroll: true })`);
-  assert.equal(await page.ev(`document.querySelectorAll('.hub')[0].matches(':focus-visible')`), true, 'the focus is not a keyboard focus');
-  await pause(5000);
+  await page.ev(WATCH_NET);
+  await pressPlay(page);
+  assert.deepEqual(await page.ev(PLAY_BUTTON), SHOWS_PLAY);
+  await pause(300);
+  assert.equal(await page.ev(SAME_AFTER_500_MS), true, 'the picture still moves after Pause');
+  // The reading time on the fast clock is about 2.4 s, so a signal that still plays would have moved on.
+  await pause(4000);
   assert.deepEqual(await page.ev(WALK), [0]);
-  await page.ev('document.activeElement.blur()');
-  assert.equal(await waitForNet(page, `document.querySelectorAll('.ways li')[1].classList.contains('is-lit')`, 8000), true, 'the signal did not move on after the focus left');
+  assert.equal(await page.ev(`document.querySelectorAll('.ways li')[0].classList.contains('is-lit')`), true, 'the text of node 1 is gone');
+  await pressPlay(page);
+  assert.deepEqual(await page.ev(PLAY_BUTTON), SHOWS_PAUSE);
+  assert.equal(await page.ev(LIT_COUNT), 0, 'the signal did not set off at once after Play');
+  assert.equal(await waitForNet(page, `document.querySelectorAll('.ways li')[1].classList.contains('is-lit')`, 4000), true, 'the signal did not reach node 2 after Play');
 });
+
+spec('Pause while the signal is on its way: it goes to its node, shows the text, and stays there', async (t) => {
+  const page = await openPage(t, { initScript: FAST_CLOCK });
+  await page.goto('/');
+  await showNet(page);
+  await page.ev(WATCH_NET);
+  // Play again from a pause makes the signal leave now; the second press pauses it on its way.
+  await page.ev(`(() => { const b = document.getElementById('net-play'); b.click(); b.click(); b.click(); })()`);
+  assert.equal(await page.ev(LIT_COUNT), 0, 'the signal must be on its way, or the check proves nothing');
+  assert.equal(await waitForNet(page, `document.querySelectorAll('.ways li')[1].classList.contains('is-lit')`, 4000), true, 'the text of node 2 did not show');
+  await pause(4000);
+  assert.deepEqual(await page.ev(WALK), [0, 1]);
+  assert.equal(await page.ev(SAME_AFTER_500_MS), true, 'the picture still moves');
+});
+
+spec('while paused, a press on a node runs the signal there, and it stays', async (t) => {
+  const page = await openPage(t, { initScript: FAST_CLOCK });
+  await page.goto('/');
+  await showNet(page);
+  await page.ev(WATCH_NET);
+  await pressPlay(page);
+  assert.equal(await pressNode(page, 3), true, 'the signal did not stop on node 4');
+  await pause(4000);
+  assert.deepEqual(await page.ev(WALK), [0, 1, 2, 3]);
+  assert.deepEqual(await page.ev(PLAY_BUTTON), SHOWS_PLAY);
+});
+
+spec('a paused network stays paused after it has been off screen', async (t) => {
+  const page = await openPage(t, { initScript: FAST_CLOCK });
+  await page.goto('/');
+  await showNet(page);
+  await page.ev(WATCH_NET);
+  await pressPlay(page);
+  await page.scrollSettled('window.scrollTo(0, 0)');
+  await pause(300);
+  await scrollToNet(page);
+  await pause(4000);
+  assert.deepEqual(await page.ev(WALK), [0]);
+  assert.deepEqual(await page.ev(PLAY_BUTTON), SHOWS_PLAY);
+});
+
+spec('Pause before the first play still brings the signal to node 1 and its text', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  await page.scrollSettled(`window.scrollTo(0, scrollY + document.getElementById('net').getBoundingClientRect().top - innerHeight + document.getElementById('net').offsetHeight * 0.4)`);
+  await page.ev(`document.getElementById('net-play').click()`);
+  assert.equal(await waitForNet(page, `document.querySelectorAll('.ways li')[0].classList.contains('is-lit')`, 3500), true, 'the text of node 1 did not show');
+});
+
+spec('reduced motion: it starts paused on rule 1, and Play plays it', async (t) => {
+  const page = await openPage(t, { initScript: FAST_CLOCK });
+  await page.cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await page.goto('/');
+  await page.ev(WATCH_NET);
+  await scrollToNet(page);
+  await pause(4000);
+  assert.deepEqual(await page.ev(WALK), [0]);
+  assert.equal(await page.ev(`document.querySelectorAll('.ways li')[0].classList.contains('is-lit')`), true, 'the text of node 1 is not shown');
+  assert.deepEqual(await page.ev(PLAY_BUTTON), SHOWS_PLAY);
+  await pressPlay(page);
+  assert.equal(await waitForNet(page, `document.querySelectorAll('.ways li')[2].classList.contains('is-lit')`, 9000), true, 'the signal did not play to node 3 after Play');
+});
+
+spec('the play/pause button works with the keyboard, and comes before the nodes', async (t) => {
+  const page = await openPage(t);
+  await page.goto('/');
+  await showNet(page);
+  await page.ev(`document.getElementById('net-play').focus({ preventScroll: true })`);
+  assert.equal(await page.ev(`document.getElementById('net-play').matches(':focus-visible')`), true, 'the button does not take the keyboard focus');
+  // Enter needs its character here, or Chrome does not turn the key into a press.
+  await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: String.fromCharCode(13) });
+  await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  assert.deepEqual(await page.ev(PLAY_BUTTON), SHOWS_PLAY);
+  assert.equal(await page.ev(`document.querySelector('#net button').id`), 'net-play');
+});
+
+for (const [label, size] of [['320 px', { width: 320, height: 700, mobile: true }], ['phone', PHONE], ['desktop', {}]]) {
+  spec(`${label}: the play/pause button is 44 px or more, inside the picture, and clear of every node`, async (t) => {
+    const page = await openPage(t, size);
+    await page.goto('/');
+    await showNet(page);
+    const s = await page.ev(`(() => {
+      const r = document.getElementById('net-play').getBoundingClientRect(), n = document.getElementById('net').getBoundingClientRect();
+      // The button and the nodes are round, and so are the areas that take a press. So this is the gap between two circles.
+      const gap = (a, b) => Math.hypot((a.left + a.right - b.left - b.right) / 2, (a.top + a.bottom - b.top - b.bottom) / 2) - (a.width + b.width) / 2;
+      return {
+        size: Math.min(r.width, r.height),
+        inside: r.left >= n.left && r.right <= n.right && r.top >= n.top && r.bottom <= n.bottom,
+        round: [document.getElementById('net-play'), ...document.querySelectorAll('.hub')].every((b) => getComputedStyle(b).borderRadius === '50%'),
+        nearest: Math.min(...[...document.querySelectorAll('.hub')].map((h) => gap(r, h.getBoundingClientRect()))),
+        onTop: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('button')?.id
+      };
+    })()`);
+    assert.ok(s.size >= 44, `the button is ${s.size} px`);
+    assert.ok(s.nearest >= 4, `the nearest node is ${s.nearest} px from the button`);
+    assert.deepEqual([s.inside, s.round, s.onTop], [true, true, 'net-play']);
+  });
+}
 
 spec('the network is drawn: some of its pixels are not transparent', async (t) => {
   const page = await openPage(t);
@@ -2281,8 +2477,8 @@ spec('the rules panel keeps the same height from one rule to the next', async (t
 spec('phone: a press on node 5 from node 1 passes through nodes 2, 3 and 4 on the square layout', async (t) => {
   const page = await openPage(t, PHONE);
   await page.goto('/');
-  await page.ev(WATCH_NET);
   await showNet(page);
+  await page.ev(WATCH_NET);
   assert.equal(await pressNode(page, 4), true, 'the signal did not stop on node 5');
   const s = await page.ev(RUN);
   assert.deepEqual(s.reached, [1, 2, 3, 4]);
@@ -2293,8 +2489,8 @@ spec('reduced motion: a press lights its node at once, without passing the other
   const page = await openPage(t);
   await page.cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
   await page.goto('/');
-  await page.ev(WATCH_NET);
   await showNet(page);
+  await page.ev(WATCH_NET);
   const spot = await nodeCentre(page, 2);
   await page.mouseClick(spot.x, spot.y);
   const s = await page.ev(RUN);
@@ -2307,8 +2503,8 @@ spec('reduced motion: a press on the lit node goes to the next node at once', as
   const page = await openPage(t);
   await page.cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
   await page.goto('/');
-  await page.ev(WATCH_NET);
   await showNet(page);
+  await page.ev(WATCH_NET);
   const first = await nodeCentre(page, 0);
   await page.mouseClick(first.x, first.y);
   const s = await page.ev(RUN);
@@ -2325,16 +2521,17 @@ spec('reduced motion: the network does not move, so two pictures 500 ms apart ar
   assert.equal(await page.ev(SAME_AFTER_500_MS), true);
 });
 
-spec('without JavaScript, the network is hidden and the five rules are a plain list, all shown', async (t) => {
+spec('without JavaScript, the network and its play button are hidden and the five rules are a plain list, all shown', async (t) => {
   const page = await openPage(t);
   await page.setJavaScript(false);
   await page.goto('/');
   await page.setJavaScript(true);
   assert.deepEqual(await page.ev(`({
     net: getComputedStyle(document.getElementById('net')).display,
+    button: document.getElementById('net-play').getClientRects().length,
     hint: getComputedStyle(document.querySelector('.net-hint')).display,
     opacity: [...document.querySelectorAll('.ways li')].map((li) => getComputedStyle(li).opacity)
-  })`), { net: 'none', hint: 'none', opacity: ['1', '1', '1', '1', '1'] });
+  })`), { net: 'none', button: 0, hint: 'none', opacity: ['1', '1', '1', '1', '1'] });
 });
 
 spec('each node button is labelled with its rule number and title from the list', async (t) => {
