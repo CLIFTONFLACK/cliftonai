@@ -324,7 +324,7 @@
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
   });
 
-  // ---------- "Before AI" panel: every past role, opened at the one that was pressed ----------
+  // ---------- "Before AI" panel: one role at a time ----------
   // It works like the project panel: its own address (#before-<role>), so Back closes it.
   var past = $('past');
   var pastRow = null;
@@ -333,14 +333,13 @@
     var li = document.querySelector('.past li[data-past="' + slug + '"]');
     if (!past || !entry || !li) return false;
     pastRow = li.querySelector('.past__open');
-    Array.prototype.forEach.call(past.querySelectorAll('.was'), function (w) { w.classList.toggle('is-here', w === entry); });
+    Array.prototype.forEach.call(past.querySelectorAll('.was'), function (w) { w.hidden = w !== entry; });
+    past.setAttribute('aria-labelledby', entry.id + '-h');
     if (!past.open) {
       if (typeof past.showModal === 'function') past.showModal();
       else past.setAttribute('open', '');
     }
-    // The first role opens with the title of the panel in view.
-    if (li.previousElementSibling) entry.scrollIntoView({ block: 'start' });
-    else $('past-body').scrollTop = 0;
+    $('past-body').scrollTop = 0;
     return true;
   }
   function hidePast() {
@@ -410,84 +409,6 @@
   window.addEventListener('scroll', queueScroll, { passive: true });
   window.addEventListener('resize', queueScroll);
   onScroll();
-
-  // ---------- "How I think about AI" animation ----------
-  // The video has no source in the HTML, so nothing loads without this script or when the visitor
-  // asks for less motion: the poster and the text list show then. A phone gets the tall cut.
-  // The video plays only while it is on screen.
-  var net = document.getElementById('net');
-  var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var narrow = window.matchMedia('(max-width: 599px)');
-  var cut = narrow.matches ? '/img/think-tall' : '/img/think';
-  if (net) net.poster = cut + '.webp';
-  if (net && !calm && 'IntersectionObserver' in window) {
-    var loaded = false, onScreen = false;
-    var think = net.closest('.think');
-    var netFile = function () { return cut + (net.canPlayType('video/webm; codecs="vp9"') ? '.webm' : '.mp4'); };
-    var netPlay = function () {
-      var playing = net.play();
-      if (playing && playing.catch) playing.catch(function () { /* autoplay refused: the poster stays */ });
-    };
-    // The text list hides once the video has really started, and it stays hidden after that (a
-    // pause off screen must not move the page). A video that fails leaves the list in view.
-    // If the visitor has already reached the list, it stays: text must not go away mid-read.
-    net.addEventListener('playing', function () {
-      var list = think && think.querySelector('.ways');
-      if (list && list.getBoundingClientRect().top < window.innerHeight) return;
-      if (think) think.classList.add('is-playing');
-    }, { once: true });
-    new IntersectionObserver(function (entries) {
-      // Several entries can arrive together after a fast scroll: the last one is the current state.
-      onScreen = entries[entries.length - 1].isIntersecting;
-      if (onScreen) {
-        if (!loaded) { loaded = true; net.src = netFile(); }
-        netPlay();
-      } else if (loaded) {
-        net.pause();
-      }
-    }, { rootMargin: '200px 0px' }).observe(net);
-    // The frame changes shape at 600 px (a phone turned on its side, a window made narrow).
-    // Change to the cut that fits it, or the rule titles are cropped out of the picture.
-    // ---------- the nodes: a press on one moves the video to its rule ----------
-    // Each rule has 4 seconds of the video (SLOT in motion/src/Composition.tsx). A press on the
-    // node that is lit already moves on to the next one.
-    var RULE_SECONDS = 4;
-    var hubs = document.getElementById('hubs');
-    var hubList = hubs ? Array.prototype.slice.call(hubs.querySelectorAll('.hub')) : [];
-    var hubNow = function () { return Math.floor(net.currentTime / RULE_SECONDS) % hubList.length; };
-    var markHub = function () {
-      var now = hubNow();
-      hubList.forEach(function (b, i) {
-        b.setAttribute('aria-current', String(i === now));
-        b.classList.toggle('is-next', i === (now + 1) % hubList.length);
-      });
-    };
-    if (hubList.length) {
-      net.addEventListener('playing', function () {
-        hubs.hidden = false;
-        think.classList.add('has-hubs');
-        markHub();
-      }, { once: true });
-      net.addEventListener('timeupdate', markHub);
-      hubs.addEventListener('click', function (e) {
-        var i = hubList.indexOf(e.target.closest('.hub'));
-        if (i < 0) return;
-        if (i === hubNow()) i = (i + 1) % hubList.length;
-        net.currentTime = i * RULE_SECONDS + 0.2; // a little into the rule, where its title is fading in
-        markHub();
-        netPlay();
-      });
-    }
-    var onCut = function () {
-      cut = narrow.matches ? '/img/think-tall' : '/img/think';
-      net.poster = cut + '.webp';
-      if (!loaded) return;
-      net.src = netFile();
-      if (onScreen) netPlay();
-    };
-    if (narrow.addEventListener) narrow.addEventListener('change', onCut);
-    else if (narrow.addListener) narrow.addListener(onCut);
-  }
 
   // ---------- light / dark switch (the saved choice is applied early, in the page head) ----------
   var root = document.documentElement;

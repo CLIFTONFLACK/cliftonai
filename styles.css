@@ -175,9 +175,12 @@ html:not(.js) .filters { display: none; }
 .ways li::before { content: counter(way, decimal-leading-zero); color: var(--accent); font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
 .ways h3 { font-size: 19px; letter-spacing: -0.015em; }
 .ways p { grid-column: 2; max-width: 40em; color: var(--muted); }
-/* The animation shows the five rules. It is dark in both themes. A phone gets the tall cut. */
-.net { position: relative; margin: 0; border-radius: 14px; overflow: hidden; background: #05070F; aspect-ratio: 4 / 5; }
-.net video { width: 100%; height: 100%; object-fit: cover; }
+/* net.js adds .is-live: the network shows, and the list becomes the text under it, one rule at a time.
+   The panel is dark in both themes. */
+.net, .net-hint { display: none; }
+.is-live .think__show { border-radius: 14px; overflow: hidden; background: #05070F; color: #FFFFFF; }
+.is-live .net { display: block; position: relative; margin: 0; aspect-ratio: 1; background: radial-gradient(ellipse at 55% 45%, rgba(40, 62, 150, .42), rgba(5, 7, 15, 0) 66%); }
+.net canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* A button lies over each node. The next node has a slow ring, to show that it can be pressed. */
 .hub { position: absolute; left: var(--tx); top: var(--ty); width: 56px; height: 56px; margin: -28px 0 0 -28px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
 .hub::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; border: 2px solid #5CE1FF; opacity: 0; }
@@ -185,13 +188,15 @@ html:not(.js) .filters { display: none; }
 .hub:focus-visible { outline-color: #FFFFFF; outline-offset: 0; border-radius: 50%; }
 @media (hover: hover) { .hub:hover::after { animation: none; opacity: 1; background: rgba(92, 225, 255, .18); } }
 @keyframes ping { 0% { transform: scale(.55); opacity: 0; } 25% { opacity: .9; } 100% { transform: scale(1.15); opacity: 0; } }
-/* The hint keeps its place while it is hidden, so that the page does not move when the video starts. */
-.net-hint { visibility: hidden; margin-top: 10px; font-size: 14.5px; color: var(--muted); }
-.think.has-hubs .net-hint { visibility: visible; }
-/* While the animation plays, the list is for screen readers only. site.js adds .is-playing when
-   the video has really started. Without JavaScript, with less motion asked for, or when the video
-   cannot load or play, the list shows and the picture stays on its poster. */
-.think.is-playing .ways { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* All five rules share one place, so the panel keeps the height of the longest one and nothing below it moves.
+   They are clear, not hidden, so a screen reader can still read the full list. */
+.is-live .ways { display: grid; padding: 18px 20px 0; }
+.is-live .ways li, .think.is-live .ways li:first-child { grid-area: 1 / 1; align-content: start; padding: 0; border: 0; opacity: 0; transform: translateY(8px); pointer-events: none; }
+.think.is-live .ways li.is-lit { opacity: 1; transform: none; pointer-events: auto; transition: opacity .35s, transform .35s cubic-bezier(.2, .8, .2, 1); }
+.is-live .ways li::before { color: #5CE1FF; }
+.is-live .ways h3 { font-size: 22px; }
+.is-live .ways p { color: #B9C2DC; }
+.is-live .net-hint { display: block; padding: 16px 20px 18px; font-size: 14.5px; color: #8F9ABA; }
 
 /* ---------- before AI ---------- */
 .before__in { padding-block: 40px 24px; display: grid; gap: 20px; }
@@ -208,12 +213,10 @@ html:not(.js) .filters { display: none; }
 .past__open:disabled { cursor: default; }
 html:not(.js) .past__chev { display: none; }
 @media (hover: hover) { .js .past li:hover h3 { color: var(--accent); } }
-/* The panel: every role in one place, with the role that was opened in the accent colour. */
-.was { display: grid; gap: 8px; padding-top: 18px; border-top: 1px solid var(--line); scroll-margin-top: 4px; }
-.was h3 { font-size: 21px; letter-spacing: -0.015em; }
-.was.is-here h3 { color: var(--accent); }
-.was .was__role { margin-top: -4px; color: var(--muted); }
-.was .points { margin-top: 4px; }
+/* The panel: one role at a time. */
+.was { display: grid; gap: 14px; }
+.was[hidden] { display: none; }
+.was .was__role { margin-top: -10px; color: var(--muted); }
 .past p { color: var(--muted); }
 
 /* ---------- contact ---------- */
@@ -325,7 +328,10 @@ dialog.sheet[open] { display: flex; flex-direction: column; animation: up .28s c
 /* ---------- tablet and up ---------- */
 @media (min-width: 600px) {
   .links { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 720px; }
-  .net { aspect-ratio: 16 / 9; }
+  .is-live .net { aspect-ratio: 2; }
+  .is-live .ways { padding: 22px 28px 0; }
+  .is-live .ways h3 { font-size: 26px; }
+  .is-live .net-hint { padding: 18px 28px 22px; }
   .hub { left: var(--x); top: var(--y); }
   .is-grid { gap: 32px 24px; }
   .is-grid .row { grid-template: "img img" auto "name status" auto "kind kind" auto / minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; }
@@ -358,7 +364,6 @@ dialog.sheet[open] { display: flex; flex-direction: column; animation: up .28s c
   .photo { align-self: start; }
   .think__in { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 64px; padding-block: 40px; }
   .ways li:first-child { border-top: 0; padding-top: 6px; }
-  .think__in > .think__show, .think__in > .ways { grid-column: 2; }
   .before__in { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 64px; padding-block: 40px; }
   .past li:first-child { border-top: 0; padding-top: 6px; }
   .contact { padding-top: 56px; }

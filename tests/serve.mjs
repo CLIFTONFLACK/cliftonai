@@ -3,7 +3,7 @@
 // Usage:  node tests/serve.mjs [port]      (default 5174, this computer only)
 //
 // Use it in place of "python -m http.server": that server has no byte ranges, so a browser cannot
-// jump to another place in a video, and the nodes in "How I think about AI" do nothing.
+// jump to another place in a video.
 
 import { createServer } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
