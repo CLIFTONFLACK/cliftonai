@@ -1513,6 +1513,37 @@ spec('the Before AI panel holds the four roles with the same names, roles and or
   assert.deepEqual(s.panel, s.list);
 });
 
+for (const scheme of ['light', 'dark']) {
+  spec(`${scheme}: every Before AI row and role shows its company logo, on white`, async (t) => {
+    const page = await openPage(t, { scheme });
+    await page.goto('/');
+    const s = await page.ev(`(async () => {
+      const read = async (box) => {
+        const imgs = [...box.querySelectorAll('.plate img')];
+        await Promise.all(imgs.map((i) => { i.loading = 'eager'; return i.decode().catch(() => {}); }));
+        return {
+          files: imgs.map((i) => i.getAttribute('src').split('/').pop()),
+          drawn: imgs.every((i) => i.naturalWidth > 0 && i.getBoundingClientRect().width >= 30 && i.getBoundingClientRect().height >= 15),
+          // Two faults: CSS that stretches the logo, and width and height attributes that do not fit the file (the page would move as it loads).
+          shape: imgs.every((i) => {
+            const r = i.getBoundingClientRect(), real = i.naturalWidth / i.naturalHeight;
+            return [r.width / r.height, i.getAttribute('width') / i.getAttribute('height')].every((x) => Math.abs(x / real - 1) < 0.03);
+          }),
+          ground: getComputedStyle(box.querySelector('.plate')).backgroundColor
+        };
+      };
+      const out = { rows: [], roles: [] };
+      for (const li of document.querySelectorAll('.past li')) out.rows.push(await read(li));
+      document.getElementById('past').showModal();
+      for (const w of document.querySelectorAll('.was')) { w.hidden = false; out.roles.push(await read(w)); }
+      return out;
+    })()`);
+    const all = (...files) => ({ files, drawn: true, shape: true, ground: 'rgb(255, 255, 255)' });
+    assert.deepEqual(s.rows, [all('ciitech.svg'), all('ican.webp'), all('subs.webp'), all('mccann.webp')]);
+    assert.deepEqual(s.roles, [all('ciitech.svg', 'provacan.webp'), all('ican.webp', 'cannatech.webp'), all('subs.webp'), all('mccann.webp')]);
+  });
+}
+
 spec('the Before AI panel shows no years', async (t) => {
   const page = await openPage(t);
   await page.goto('/');
@@ -2268,7 +2299,8 @@ spec('reduced motion: a press lights its node at once, without passing the other
   await page.mouseClick(spot.x, spot.y);
   const s = await page.ev(RUN);
   assert.deepEqual(s.reached, [2]);
-  assert.ok(s.times[0] < 100, `node 3 was lit after ${s.times[0]} ms, not within 100 ms`);
+  // "At once" is the same step as the click. A time limit here measured the test's own mouse, and failed on a busy computer.
+  assert.equal(await page.ev(`(() => { document.querySelectorAll('#hubs .hub')[4].click(); return [...document.querySelectorAll('.ways li')].findIndex((li) => li.classList.contains('is-lit')); })()`), 4, 'the text of node 5 was not lit in the same step as the click');
 });
 
 spec('reduced motion: a press on the lit node goes to the next node at once', async (t) => {
@@ -2281,8 +2313,8 @@ spec('reduced motion: a press on the lit node goes to the next node at once', as
   await page.mouseClick(first.x, first.y);
   const s = await page.ev(RUN);
   assert.deepEqual(s.reached, [1]);
-  assert.ok(s.times[0] < 100, `node 2 was lit after ${s.times[0]} ms, not within 100 ms`);
   assert.equal(await page.ev(`document.querySelectorAll('.ways li')[1].classList.contains('is-lit')`), true, 'the rule of node 2 is not lit');
+  assert.equal(await page.ev(`(() => { document.querySelectorAll('#hubs .hub')[1].click(); return [...document.querySelectorAll('.ways li')].findIndex((li) => li.classList.contains('is-lit')); })()`), 2, 'the text of node 3 was not lit in the same step as the click');
 });
 
 spec('reduced motion: the network does not move, so two pictures 500 ms apart are the same', async (t) => {

@@ -201,15 +201,23 @@ html:not(.js) .filters { display: none; }
 /* ---------- before AI ---------- */
 .before__in { padding-block: 40px 24px; display: grid; gap: 20px; }
 .past { list-style: none; margin: 0; padding: 0; }
-.past li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 16px; gap: 2px 16px; align-items: center; padding-block: 16px; border-top: 1px solid var(--line); }
+.past li { position: relative; display: grid; grid-template-columns: 104px minmax(0, 1fr) 16px; gap: 2px 16px; align-items: center; padding-block: 14px; border-top: 1px solid var(--line); }
 .past h3 { font-size: 19px; letter-spacing: -0.015em; }
-.past li > p { grid-column: 1; }
+.past li > h3 { grid-column: 2; align-self: end; }
+.past li > p { grid-column: 2; align-self: start; }
+/* Company logos sit on white in both themes, because most of them were drawn for white. */
+.plate { display: flex; align-items: center; justify-content: center; margin: 0; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+.plate img { width: auto; height: auto; min-width: 0; object-fit: contain; }
+.past .plate { grid-column: 1; grid-row: 1 / span 2; height: 60px; padding: 8px 10px; }
+.past .plate img { max-width: 100%; max-height: 42px; }
+.was .plate { gap: 36px; padding: 22px 24px; margin-bottom: 6px; }
+.was .plate img { max-width: min(42%, 210px); max-height: 84px; }
 .past__open { font: inherit; letter-spacing: inherit; text-align: left; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 /* The whole row opens the panel, not only the name. */
 .past__open::after { content: ""; position: absolute; inset: 0; }
 .past__open:focus-visible { outline: 0; }
 .past__open:focus-visible::after { outline: 3px solid var(--accent); outline-offset: -1px; border-radius: 6px; }
-.past__chev { grid-column: 2; grid-row: 1 / span 2; width: 16px; height: 16px; color: var(--muted); }
+.past__chev { grid-column: 3; grid-row: 1 / span 2; width: 16px; height: 16px; color: var(--muted); }
 .past__open:disabled { cursor: default; }
 html:not(.js) .past__chev { display: none; }
 @media (hover: hover) { .js .past li:hover h3 { color: var(--accent); } }
@@ -217,6 +225,11 @@ html:not(.js) .past__chev { display: none; }
 .was { display: grid; gap: 14px; }
 .was[hidden] { display: none; }
 .was .was__role { margin-top: -10px; color: var(--muted); }
+.traits { margin: 4px 0 0; border-top: 1px solid var(--line); }
+.traits div { display: grid; gap: 2px 20px; padding-block: 12px; border-bottom: 1px solid var(--line); }
+.traits dt { font-weight: 650; color: var(--accent); }
+.traits dd { margin: 0; text-wrap: pretty; }
+@media (min-width: 560px) { .traits div { grid-template-columns: 128px minmax(0, 1fr); } }
 .past p { color: var(--muted); }
 
 /* ---------- contact ---------- */
